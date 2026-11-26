@@ -57,6 +57,7 @@ window.formatQtdComUnidade = function(q, u) {
 /** Tira " — 1000 m" / "(Qtd: 1000)" do nome para a quantidade viver na coluna Qtd/Un. */
 window.nomeDescricaoItem = function(i) {
     let n = String((i && i.nome) || '');
+    n = n.replace(/^\[Mão de Obra\]\s*/i, '').replace(/^\[Serviço\]\s*/i, '').replace(/^\[Servico\]\s*/i, '');
     n = n.replace(/\s*[—–-]\s*[\d.,]+\s*(un\.?|m|kg|l)\s*$/i, '');
     n = n.replace(/\s*\(Qtd:\s*[^)]+\)\s*$/i, '');
     return n.trim();
@@ -111,7 +112,7 @@ window.htmlRodapeItensDoc = function(total) {
 };
 
 window.textoDetalheLinhaCarrinho = function(item) {
-    if (!item || item.categoriaOS === 'servico') return '';
+    if (!item) return '';
     const d = window.dadosLinhaItem(item);
     if (d.qtd == null) return '';
     return `${window.formatQtdEstoque(d.qtd)} ${d.un} × R$ ${(Number(d.precoUn) || 0).toFixed(2)} = R$ ${(Number(d.total) || 0).toFixed(2)}`;
@@ -677,8 +678,36 @@ window.iniciarImportacao = async function(inputElement) {
 };
 
 // PDF: modo loja = imprimir na loja | modo cliente = arquivo protegido para enviar (ver/imprimir, sem editar).
+window.prefixoTipoPdf = function (doc) {
+    const t = String((doc && doc.tipo) || '').toUpperCase();
+    if (t.indexOf('ORCAMENTO') >= 0 || t.indexOf('ORÇAMENTO') >= 0) return 'Orcamento';
+    if (t.indexOf('ORDEM') >= 0) return 'OS';
+    return 'Pedido';
+};
+
+window.sugerirNomeArquivoPdf = function (doc) {
+    const pref = window.prefixoTipoPdf(doc);
+    const cli = String((doc && doc.clienteNome) || '').trim();
+    const num = doc && doc.os ? String(doc.os) : '';
+    if (cli) return pref + ' - ' + cli + (num ? ' Nº ' + num : '');
+    return pref + (num ? ' Nº ' + num : '');
+};
+
+window.pedirNomeArquivoPdf = function (sugestao) {
+    const base = String(sugestao || 'Pedido').replace(/\.pdf$/i, '');
+    const escolhido = window.prompt('Nome do arquivo PDF (Pedido/Orçamento + cliente):', base);
+    if (escolhido === null) return null;
+    const limpo = String(escolhido).trim();
+    return window._nomeArquivoPdfSeguro(limpo || base);
+};
+
 window._nomeArquivoPdfSeguro = function (nome) {
-    return String(nome || 'documento').replace(/[^\w\-\.]/g, '_') + '.pdf';
+    let s = String(nome || 'documento').replace(/\.pdf$/i, '');
+    try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) { /* ignore */ }
+    s = s.replace(/[<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').trim();
+    s = s.replace(/[^\w\-. ]/g, '');
+    if (!s) s = 'documento';
+    return s + '.pdf';
 };
 
 window._rodapeBotoesPdf = function (modo, nomeArquivo) {
@@ -686,15 +715,16 @@ window._rodapeBotoesPdf = function (modo, nomeArquivo) {
     if (modo === 'cliente') {
         return `
         <div class="pdf-toolbar pdf-toolbar-cliente no-export-pdf">
-            <span class="pdf-toolbar-msg">Envio ao cliente: use Imprimir (loja) ou Baixar PDF protegido (anexo WhatsApp/e-mail).</span>
+            <span class="pdf-toolbar-msg">Antes de baixar, escolha o nome do arquivo (Pedido/Orçamento + cliente).</span>
             <button type="button" class="btn-pdf-imprimir" onclick="window.print()">🖨️ Imprimir</button>
             <button type="button" id="btnBaixarPdfCliente" class="btn-pdf-protegido" onclick="window.__baixarPdfCliente && window.__baixarPdfCliente()">🔒 Baixar PDF para cliente</button>
         </div>`;
     }
     return `
         <div class="pdf-toolbar pdf-toolbar-loja no-export-pdf">
-            <span class="pdf-toolbar-msg">Uso na loja: imprima o papel para entregar ao cliente.</span>
+            <span class="pdf-toolbar-msg">Imprima o papel ou baixe o PDF com o nome do pedido/orçamento.</span>
             <button type="button" class="btn-pdf-imprimir" onclick="window.print()">🖨️ Imprimir</button>
+            <button type="button" id="btnBaixarPdfCliente" class="btn-pdf-protegido" onclick="window.__baixarPdfCliente && window.__baixarPdfCliente()">💾 Baixar PDF</button>
         </div>`;
 };
 
@@ -825,7 +855,14 @@ window._vincularDownloadPdfCliente = function (janela, nomeArquivo) {
         if (!parentWin.gerarPdfProtegidoDaJanela) {
             return alert('Recarregue o sistema principal (Ctrl+F5) e abra o PDF de novo.');
         }
-        return parentWin.gerarPdfProtegidoDaJanela(janela, janela.__arquivoPdfCliente || arq);
+        const sugerido = String(janela.__arquivoPdfCliente || arq).replace(/\.pdf$/i, '');
+        const escolhido = parentWin.pedirNomeArquivoPdf
+            ? parentWin.pedirNomeArquivoPdf(sugerido)
+            : window.prompt('Nome do arquivo PDF:', sugerido);
+        if (escolhido === null) return;
+        const finalNome = parentWin._nomeArquivoPdfSeguro ? parentWin._nomeArquivoPdfSeguro(escolhido) : escolhido;
+        janela.__arquivoPdfCliente = finalNome;
+        return parentWin.gerarPdfProtegidoDaJanela(janela, finalNome);
     };
 };
 

@@ -536,8 +536,10 @@
         </div>
 
         <div class="row form-group" style="align-items: flex-end; border-top: 1px solid #7f8c8d; padding-top: 12px;">
-            <div class="col" style="flex: 2;"><label>4. Mão de Obra / Serviço</label><input type="text" id="vendaMaoDeObraDesc" placeholder="Ex: Instalação, Revisão, Diagnóstico..."></div>
-            <div class="col"><label>Valor (R$)</label><input type="number" step="0.01" id="vendaMaoDeObraValor" placeholder="Ex: 150.00"></div>
+            <div class="col" style="flex: 2;"><label>4. Mão de Obra / Serviço</label><input type="text" id="vendaMaoDeObraDesc" placeholder="Ex: Instalação de ar condicionado"></div>
+            <div class="col" style="flex: 0.45;"><label>Qtd</label><input type="text" inputmode="decimal" id="vendaMaoDeObraQtd" value="1" oninput="if(window.atualizarTotalLinhaVendaMaoDeObra) window.atualizarTotalLinhaVendaMaoDeObra()" placeholder="Ex.: 2" autocomplete="off"></div>
+            <div class="col"><label>Valor un. (R$)</label><input type="number" step="0.01" id="vendaMaoDeObraValor" placeholder="Ex: 280.00" oninput="if(window.atualizarTotalLinhaVendaMaoDeObra) window.atualizarTotalLinhaVendaMaoDeObra()"></div>
+            <div class="col" style="flex: 0.75;"><label style="color: #f1c40f;">Total (R$)</label><input type="text" id="vendaMaoDeObraTotalLinha" readonly tabindex="-1" style="font-weight: bold; color: #2ecc71; background: rgba(46,204,113,0.12); border: 1px solid rgba(46,204,113,0.45);" placeholder="Qtd × Valor" title="Total desta linha (quantidade × valor unitário)"></div>
             <div class="col" style="flex: 0.6;"><button type="button" class="btn-secundario" style="width: 100%; height: 35px; background-color: #3498db; color: #fff;" onclick="addAoCarrinhoVenda_MaoDeObra()">➕ Serv</button></div>
         </div>
     </div>
@@ -680,15 +682,23 @@
 
         <div class="bloco-lancamento">
             <div class="row form-group" style="align-items: flex-end;">
-                <div class="col" style="flex: 3;">
+                <div class="col" style="flex: 2;">
                     <label>Mão de Obra Avulsa / Serviço Executado</label>
                     <input type="text" id="osMaoDeObraDesc" placeholder="Descreva os detalhes do serviço...">
                 </div>
-                <div class="col" style="flex: 0.8;">
-                    <label>Valor Mão de Obra (R$)</label>
-                    <input type="number" step="0.01" id="osMaoDeObraValor" placeholder="Ex: 350.00">
+                <div class="col" style="flex: 0.4;">
+                    <label>Qtd</label>
+                    <input type="text" inputmode="decimal" id="osMaoDeObraQtd" value="1" oninput="if(window.atualizarTotalLinhaOSMaoDeObra) window.atualizarTotalLinhaOSMaoDeObra()" placeholder="Ex.: 2" autocomplete="off">
                 </div>
-                <div class="col" style="flex: 0.6;">
+                <div class="col" style="flex: 0.7;">
+                    <label>Valor un. (R$)</label>
+                    <input type="number" step="0.01" id="osMaoDeObraValor" placeholder="Ex: 280.00" oninput="if(window.atualizarTotalLinhaOSMaoDeObra) window.atualizarTotalLinhaOSMaoDeObra()">
+                </div>
+                <div class="col" style="flex: 0.7;">
+                    <label style="color: #f1c40f;">Total (R$)</label>
+                    <input type="text" id="osMaoDeObraTotalLinha" readonly tabindex="-1" style="font-weight: bold; color: #2ecc71; background: rgba(46,204,113,0.12); border: 1px solid rgba(46,204,113,0.45);" placeholder="Qtd × Valor">
+                </div>
+                <div class="col" style="flex: 0.55;">
                     <button type="button" class="btn-secundario" style="width: 100%; background-color: #3498db; color: #fff; height: 35px;" onclick="addAoCarrinhoOS_Avulso()">➕ SERV</button>
                 </div>
             </div>
@@ -1997,13 +2007,34 @@ window.addAoCarrinhoVenda_Estoque = function() {
            window.atualizarCarrinhoVenda();
        }
 
+       window.atualizarTotalLinhaVendaMaoDeObra = function() {
+           const el = document.getElementById('vendaMaoDeObraTotalLinha');
+           if (!el) return;
+           const q = window.parseQtdEstoque(document.getElementById('vendaMaoDeObraQtd') && document.getElementById('vendaMaoDeObraQtd').value);
+           const pu = parseFloat(document.getElementById('vendaMaoDeObraValor') && document.getElementById('vendaMaoDeObraValor').value);
+           if (isNaN(q) || q <= 0 || isNaN(pu)) { el.value = ''; return; }
+           el.value = (Math.round(q * pu * 100) / 100).toFixed(2);
+       };
+
        window.addAoCarrinhoVenda_MaoDeObra = function() {
-           const d = document.getElementById('vendaMaoDeObraDesc').value;
-           const v = parseFloat(document.getElementById('vendaMaoDeObraValor').value);
-           if (!d || isNaN(v)) return alert("Preencha a descrição do Serviço e o Valor.");
-           carrinhoVenda.push({ nome: `[Mão de Obra] ${d}`, valor: v, valorOriginal: v, ehEstoque: false, categoriaOS: 'servico' });
+           const d = (document.getElementById('vendaMaoDeObraDesc') && document.getElementById('vendaMaoDeObraDesc').value || '').trim();
+           const qtd = window.parseQtdEstoque(document.getElementById('vendaMaoDeObraQtd') && document.getElementById('vendaMaoDeObraQtd').value);
+           const precoUn = parseFloat(document.getElementById('vendaMaoDeObraValor') && document.getElementById('vendaMaoDeObraValor').value);
+           if (!d || isNaN(precoUn)) return alert("Preencha a descrição do Serviço e o Valor unitário.");
+           if (isNaN(qtd) || qtd <= 0) return alert("Informe a quantidade do serviço (ex.: 2 instalações).");
+           carrinhoVenda.push({
+               nome: `[Mão de Obra] ${d}`,
+               valor: precoUn * qtd,
+               valorOriginal: precoUn,
+               qtdBaixa: qtd,
+               unidadeMedida: 'un',
+               ehEstoque: false,
+               categoriaOS: 'servico'
+           });
            document.getElementById('vendaMaoDeObraDesc').value = '';
+           document.getElementById('vendaMaoDeObraQtd').value = '1';
            document.getElementById('vendaMaoDeObraValor').value = '';
+           const tMo = document.getElementById('vendaMaoDeObraTotalLinha'); if (tMo) tMo.value = '';
            window.atualizarCarrinhoVenda();
        }
 
@@ -2045,7 +2076,10 @@ window.addAoCarrinhoVenda_Estoque = function() {
         if (item.categoriaOS === 'servico') {
             let nomePuro = String(item.nome || '').replace('[Mão de Obra] ', '').replace('[Serviço] ', '').trim();
             document.getElementById('vendaMaoDeObraDesc').value = nomePuro;
-            document.getElementById('vendaMaoDeObraValor').value = item.valorOriginal !== undefined ? item.valorOriginal.toFixed(2) : item.valor.toFixed(2);
+            const qtdEd = item.qtdBaixa != null ? item.qtdBaixa : 1;
+            document.getElementById('vendaMaoDeObraQtd').value = window.formatQtdEstoque(qtdEd);
+            document.getElementById('vendaMaoDeObraValor').value = item.valorOriginal !== undefined ? Number(item.valorOriginal).toFixed(2) : Number(item.valor).toFixed(2);
+            if (window.atualizarTotalLinhaVendaMaoDeObra) window.atualizarTotalLinhaVendaMaoDeObra();
             document.getElementById('vendaMaoDeObraValor').focus();
         } else {
             let nomePuro = String(item.nome || '').split(' — ')[0].trim();
@@ -2508,14 +2542,35 @@ window.sincronizarTotaisDoDia = async function() {
            window.atualizarCarrinhoOS();
        };
 
+       window.atualizarTotalLinhaOSMaoDeObra = function() {
+           const el = document.getElementById('osMaoDeObraTotalLinha');
+           if (!el) return;
+           const q = window.parseQtdEstoque(document.getElementById('osMaoDeObraQtd') && document.getElementById('osMaoDeObraQtd').value);
+           const pu = parseFloat(document.getElementById('osMaoDeObraValor') && document.getElementById('osMaoDeObraValor').value);
+           if (isNaN(q) || q <= 0 || isNaN(pu)) { el.value = ''; return; }
+           el.value = (Math.round(q * pu * 100) / 100).toFixed(2);
+       };
+
        window.addAoCarrinhoOS_Avulso = function() {
-           const n = document.getElementById('osMaoDeObraDesc').value; 
-           const v = parseFloat(document.getElementById('osMaoDeObraValor').value);
-           if (!n || isNaN(v)) return alert("Preencha a descrição do Serviço e o Valor.");
+           const n = (document.getElementById('osMaoDeObraDesc') && document.getElementById('osMaoDeObraDesc').value || '').trim();
+           const qtd = window.parseQtdEstoque(document.getElementById('osMaoDeObraQtd') && document.getElementById('osMaoDeObraQtd').value);
+           const precoUn = parseFloat(document.getElementById('osMaoDeObraValor') && document.getElementById('osMaoDeObraValor').value);
+           if (!n || isNaN(precoUn)) return alert("Preencha a descrição do Serviço e o Valor unitário.");
+           if (isNaN(qtd) || qtd <= 0) return alert("Informe a quantidade do serviço (ex.: 2 instalações).");
            
-           carrinhoOS.push({ nome: `[Serviço] ${n}`, valor: v, valorOriginal: v, ehEstoque: false, categoriaOS: 'servico' });
-           document.getElementById('osMaoDeObraDesc').value = ''; 
-           document.getElementById('osMaoDeObraValor').value = ''; 
+           carrinhoOS.push({
+               nome: `[Serviço] ${n}`,
+               valor: precoUn * qtd,
+               valorOriginal: precoUn,
+               qtdBaixa: qtd,
+               unidadeMedida: 'un',
+               ehEstoque: false,
+               categoriaOS: 'servico'
+           });
+           document.getElementById('osMaoDeObraDesc').value = '';
+           if (document.getElementById('osMaoDeObraQtd')) document.getElementById('osMaoDeObraQtd').value = '1';
+           document.getElementById('osMaoDeObraValor').value = '';
+           const tOs = document.getElementById('osMaoDeObraTotalLinha'); if (tOs) tOs.value = '';
            window.atualizarCarrinhoOS();
        };
 
@@ -2560,9 +2615,12 @@ window.sincronizarTotaisDoDia = async function() {
                window.calcTotalExternoOS(); 
                document.getElementById('osMatExternoValor').focus();
            } else {
-               let nomePuro = item.nome.replace('[Serviço] ', '');
+               let nomePuro = item.nome.replace('[Serviço] ', '').replace('[Mão de Obra] ', '');
                document.getElementById('osMaoDeObraDesc').value = nomePuro;
-               document.getElementById('osMaoDeObraValor').value = item.valorOriginal !== undefined ? item.valorOriginal.toFixed(2) : item.valor.toFixed(2);
+               const qtdEdOs = item.qtdBaixa != null ? item.qtdBaixa : 1;
+               if (document.getElementById('osMaoDeObraQtd')) document.getElementById('osMaoDeObraQtd').value = window.formatQtdEstoque(qtdEdOs);
+               document.getElementById('osMaoDeObraValor').value = item.valorOriginal !== undefined ? Number(item.valorOriginal).toFixed(2) : Number(item.valor).toFixed(2);
+               if (window.atualizarTotalLinhaOSMaoDeObra) window.atualizarTotalLinhaOSMaoDeObra();
                document.getElementById('osMaoDeObraValor').focus();
            }
        };

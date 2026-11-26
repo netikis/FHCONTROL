@@ -63,6 +63,7 @@
            opts = opts || {};
            modo = modo || 'loja';
            const paraCliente = (modo === 'cliente');
+           const nomeArqPdf = opts.nomeArquivo || (window.sugerirNomeArquivoPdf ? window.sugerirNomeArquivoPdf(doc) : ('Doc Nº ' + (doc.os || '')));
            const formataDataHora = (isoStr) => {
                if(!isoStr || isoStr === 'Não informado' || isoStr === '') return "-";
                let d = new Date(isoStr);
@@ -82,7 +83,7 @@
                if(itensGarantidos.length > 0) {
                    itensGarantidos.forEach(i => {
                        if(i.categoriaOS === 'servico') {
-                           servHtml += window.htmlLinhaItemDoc(i, { simples: true });
+                           servHtml += window.htmlLinhaItemDoc(i);
                            totalServ += i.valor;
                        } else {
                            matHtml += window.htmlLinhaItemDoc(i);
@@ -92,7 +93,7 @@
                }
                
                if(!matHtml) matHtml = `<tr><td colspan="5" class="text-center text-muted">Nenhum material lançado.</td></tr>`;
-               if(!servHtml) servHtml = `<tr><td colspan="2" class="text-center text-muted">Nenhum serviço lançado.</td></tr>`;
+               if(!servHtml) servHtml = `<tr><td colspan="5" class="text-center text-muted">Nenhum serviço lançado.</td></tr>`;
 
                blocoDados = `
                    <div class="info-card">
@@ -127,9 +128,9 @@
                        <div class="tabela-box">
                            <div class="card-title">MÃO DE OBRA / SERVIÇOS</div>
                            <table class="tabela-bonita">
-                              <thead><tr><th>Descrição</th><th class="text-right" style="width: 80px;">Valor</th></tr></thead>
+                              <thead>${window.htmlCabecalhoItensDoc()}</thead>
                               <tbody>${servHtml}</tbody>
-                              <tfoot><tr><th class="text-right">Subtotal:</th><th class="text-right">R$ ${totalServ.toFixed(2)}</th></tr></tfoot>
+                              <tfoot>${window.htmlRodapeItensDoc(totalServ)}</tfoot>
                            </table>
                        </div>
                    </div>
@@ -142,12 +143,12 @@
                if(itensGarantidos.length > 0) {
                    itensGarantidos.forEach(i => {
                        const isServ = (i.categoriaOS === 'servico') || String(i.nome || '').toLowerCase().includes('mão de obra') || String(i.nome || '').toLowerCase().includes('[mão de obra]') || String(i.nome || '').toLowerCase().includes('[serviço]');
-                       if (isServ) { servHtml += window.htmlLinhaItemDoc(i, { simples: true }); totalServ += (Number(i.valor) || 0); }
+                       if (isServ) { servHtml += window.htmlLinhaItemDoc(i); totalServ += (Number(i.valor) || 0); }
                        else { matHtml += window.htmlLinhaItemDoc(i); totalMat += (Number(i.valor) || 0); }
                    });
                }
                if(!matHtml) matHtml = `<tr><td colspan="5" class="text-center text-muted">Nenhum produto/material lançado.</td></tr>`;
-               if(!servHtml) servHtml = `<tr><td colspan="2" class="text-center text-muted">Nenhuma mão de obra/serviço lançado.</td></tr>`;
+               if(!servHtml) servHtml = `<tr><td colspan="5" class="text-center text-muted">Nenhuma mão de obra/serviço lançado.</td></tr>`;
 
                blocoDados = `
                    <div class="info-card">
@@ -172,9 +173,9 @@
                    <div class="tabela-box" style="margin-top: 15px;">
                        <div class="card-title">MÃO DE OBRA / SERVIÇOS</div>
                        <table class="tabela-bonita">
-                          <thead><tr><th>Descrição</th><th class="text-right">Valor</th></tr></thead>
+                          <thead>${window.htmlCabecalhoItensDoc()}</thead>
                           <tbody>${servHtml}</tbody>
-                          <tfoot><tr><th class="text-right">Subtotal:</th><th class="text-right">R$ ${totalServ.toFixed(2)}</th></tr></tfoot>
+                          <tfoot>${window.htmlRodapeItensDoc(totalServ)}</tfoot>
                        </table>
                    </div>
                `;
@@ -199,7 +200,7 @@
            const htmlPDF = `
                <html>
                <head>
-                   <title>Doc Nº ${doc.os}</title>
+                   <title>${nomeArqPdf}</title>
                    <style>
                        @page { size: A4; margin: 10mm; }
                        body {
@@ -319,7 +320,7 @@
 
                    <div class="rodape">Documento gerado eletronicamente pelo sistema FH CONSTRUÇÕES CIVIS LTDA.${paraCliente ? ' — Versão para envio ao cliente (protegida contra edição).' : ''}</div>
                    </div>
-                   ${opts.semToolbar ? '' : window._rodapeBotoesPdf(modo, 'Doc-' + (doc.os || doc.tipo || 'documento'))}
+                   ${opts.semToolbar ? '' : window._rodapeBotoesPdf(modo, nomeArqPdf)}
                </body>
                </html>
            `;
@@ -328,15 +329,13 @@
 
        window.construirPDF = function(doc, modo) {
            modo = modo || 'loja';
-           const paraCliente = (modo === 'cliente');
-           const htmlPDF = window._montarHtmlCompletoNota(doc, modo);
+           const nomeSug = window.sugerirNomeArquivoPdf ? window.sugerirNomeArquivoPdf(doc) : ('Doc-' + (doc.os || doc.tipo || 'documento'));
+           const htmlPDF = window._montarHtmlCompletoNota(doc, modo, { nomeArquivo: nomeSug });
            let j = window.open('', '', 'width=820,height=900');
            if (!j) return alert('O navegador bloqueou a janela do PDF. Permita pop-ups para este site.');
            j.document.write(htmlPDF);
            j.document.close();
-           if (paraCliente) {
-               window._vincularDownloadPdfCliente(j, 'Doc-' + (doc.os || doc.tipo || 'documento'));
-           }
+           window._vincularDownloadPdfCliente(j, nomeSug);
        };
 
        // --- IMPRIMIR CUPOM TÉRMICO (80mm) COM DADOS DA EMPRESA ---
@@ -362,7 +361,11 @@
 
         if (servs.length > 0) {
             itensHtml += `<tr><td colspan="2" class="bold" style="padding-top:10px; padding-bottom:5px;">-- MAO DE OBRA --</td></tr>`;
-            servs.forEach(i => { itensHtml += `<tr><td style="padding-bottom:2px; padding-right: 5px;">${i.nome}</td><td style="text-align:right;">R$ ${i.valor.toFixed(2)}</td></tr>`; });
+            servs.forEach(i => {
+                const d = window.dadosLinhaItem(i);
+                const det = d.qtd != null ? `<br><span style="font-size:10px;">${window.formatQtdEstoque(d.qtd)} ${d.un} x R$ ${(Number(d.precoUn)||0).toFixed(2)}</span>` : '';
+                itensHtml += `<tr><td style="padding-bottom:2px; padding-right: 5px;">${d.nome}${det}</td><td style="text-align:right;">R$ ${i.valor.toFixed(2)}</td></tr>`;
+            });
         }
 
         if(doc.kmCusto > 0) {
@@ -374,7 +377,7 @@
         if(itensGarantidos) itensGarantidos.forEach(i => {
             const d = window.dadosLinhaItem(i);
             const isServ = (i.categoriaOS === 'servico');
-            const det = (!isServ && d.qtd != null) ? `<br><span style="font-size:10px;">${window.formatQtdEstoque(d.qtd)} ${d.un} x R$ ${(Number(d.precoUn)||0).toFixed(2)}</span>` : '';
+            const det = (d.qtd != null) ? `<br><span style="font-size:10px;">${window.formatQtdEstoque(d.qtd)} ${d.un} x R$ ${(Number(d.precoUn)||0).toFixed(2)}</span>` : '';
             itensHtml += `<tr><td style="padding-bottom:5px; padding-right: 5px;">${d.nome}${det}</td><td style="text-align:right;">R$ ${i.valor.toFixed(2)}</td></tr>`;
         });
     }
@@ -477,7 +480,7 @@
            let itensGarantidos = v.itens ? (Array.isArray(v.itens) ? v.itens : Object.values(v.itens)) : [];
            if(itensGarantidos) itensGarantidos.forEach(i => {
                const d = window.dadosLinhaItem(i);
-               const det = (i.categoriaOS !== 'servico' && d.qtd != null) ? ` (${window.formatQtdEstoque(d.qtd)} ${d.un} × R$ ${(Number(d.precoUn)||0).toFixed(2)})` : '';
+               const det = (d.qtd != null) ? ` (${window.formatQtdEstoque(d.qtd)} ${d.un} × R$ ${(Number(d.precoUn)||0).toFixed(2)})` : '';
                msg += `- ${d.nome}${det}: R$ ${i.valor.toFixed(2)}\n`;
            });
            
