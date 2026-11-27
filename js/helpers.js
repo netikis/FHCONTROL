@@ -678,6 +678,17 @@ window.iniciarImportacao = async function(inputElement) {
 };
 
 // PDF: modo loja = imprimir na loja | modo cliente = arquivo protegido para enviar (ver/imprimir, sem editar).
+window.obterSrcLogoPdf = function () {
+    if (window.empresaGlobal && window.empresaGlobal.logo) return window.empresaGlobal.logo;
+    if (window.LOGO_FH_DATAURL) return window.LOGO_FH_DATAURL;
+    try {
+        var href = (window.location.href || '').split('#')[0].split('?')[0];
+        return href.replace(/[^/\\]+$/, '') + 'icons/logo-fh.jpg';
+    } catch (e) {
+        return 'icons/logo-fh.jpg';
+    }
+};
+
 window.prefixoTipoPdf = function (doc) {
     const t = String((doc && doc.tipo) || '').toUpperCase();
     if (t.indexOf('ORCAMENTO') >= 0 || t.indexOf('ORÇAMENTO') >= 0) return 'Orcamento';

@@ -97,7 +97,7 @@
 
                blocoDados = `
                    <div class="info-card">
-                       <div class="card-title">DADOS DA ORDEM DE SERVIÇO</div>
+                       <div class="card-title">Dados da ordem de serviço</div>
                        <div class="grid-3">
                           <div><strong>Cliente:</strong><br>${doc.clienteNome}</div>
                           <div><strong>Atendente / Técnico:</strong><br>${doc.vendedor || doc.funcionario || 'Sistema'}</div>
@@ -116,23 +116,21 @@
                `;
 
                htmlTabelas = `
-                   <div class="tabelas-container">
-                       <div class="tabela-box">
-                           <div class="card-title">MATERIAIS E PEÇAS</div>
-                           <table class="tabela-bonita">
-                              <thead>${window.htmlCabecalhoItensDoc()}</thead>
-                              <tbody>${matHtml}</tbody>
-                              <tfoot>${window.htmlRodapeItensDoc(totalMat)}</tfoot>
-                           </table>
-                       </div>
-                       <div class="tabela-box">
-                           <div class="card-title">MÃO DE OBRA / SERVIÇOS</div>
-                           <table class="tabela-bonita">
-                              <thead>${window.htmlCabecalhoItensDoc()}</thead>
-                              <tbody>${servHtml}</tbody>
-                              <tfoot>${window.htmlRodapeItensDoc(totalServ)}</tfoot>
-                           </table>
-                       </div>
+                   <div class="tabela-box">
+                       <div class="card-title">Materiais e peças</div>
+                       <table class="tabela-bonita">
+                          <thead>${window.htmlCabecalhoItensDoc()}</thead>
+                          <tbody>${matHtml}</tbody>
+                          <tfoot>${window.htmlRodapeItensDoc(totalMat)}</tfoot>
+                       </table>
+                   </div>
+                   <div class="tabela-box">
+                       <div class="card-title">Mão de obra / serviços</div>
+                       <table class="tabela-bonita">
+                          <thead>${window.htmlCabecalhoItensDoc()}</thead>
+                          <tbody>${servHtml}</tbody>
+                          <tfoot>${window.htmlRodapeItensDoc(totalServ)}</tfoot>
+                       </table>
                    </div>
                `;
            } else {
@@ -152,7 +150,7 @@
 
                blocoDados = `
                    <div class="info-card">
-                       <div class="card-title">DADOS DO DOCUMENTO</div>
+                       <div class="card-title">Dados do documento</div>
                        <div class="grid-3">
                            <div><strong>Cliente:</strong><br>${doc.clienteNome}</div>
                            <div><strong>Data de Emissão:</strong><br>${doc.dataStr}</div>
@@ -162,16 +160,16 @@
                `;
 
                htmlTabelas = `
-                   <div class="tabela-box" style="margin-top: 15px;">
-                       <div class="card-title">PRODUTOS / MATERIAIS</div>
+                   <div class="tabela-box">
+                       <div class="card-title">Produtos / materiais</div>
                        <table class="tabela-bonita">
                           <thead>${window.htmlCabecalhoItensDoc()}</thead>
                           <tbody>${matHtml}</tbody>
                           <tfoot>${window.htmlRodapeItensDoc(totalMat)}</tfoot>
                        </table>
                    </div>
-                   <div class="tabela-box" style="margin-top: 15px;">
-                       <div class="card-title">MÃO DE OBRA / SERVIÇOS</div>
+                   <div class="tabela-box">
+                       <div class="card-title">Mão de obra / serviços</div>
                        <table class="tabela-bonita">
                           <thead>${window.htmlCabecalhoItensDoc()}</thead>
                           <tbody>${servHtml}</tbody>
@@ -191,71 +189,88 @@
                : `<div class="ass-box" style="margin-top: 40px;"><div class="ass-linha">Assinatura do Cliente</div></div>`;
 
            // Tratamento do Cabeçalho
-           let logoHeader = `<img src="https://www.image2url.com/r2/default/files/1777991879754-324ae06d-dd51-42bd-9f5b-f242d4babc74.jpeg" class="logo-img" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="this.style.display='none'">`;
+           const srcLogo = (window.obterSrcLogoPdf && window.obterSrcLogoPdf()) || window.LOGO_FH_DATAURL || '';
+           let logoHeader = srcLogo ? `<img src="${srcLogo}" class="logo-img" alt="FH Construções">` : '';
            let cnpjeTel = [];
            if(window.empresaGlobal.cnpj) cnpjeTel.push(`CNPJ: ${window.empresaGlobal.cnpj}`);
            if(window.empresaGlobal.telefone) cnpjeTel.push(`Contato: ${window.empresaGlobal.telefone}`);
-           let contatosHeader = cnpjeTel.length > 0 ? cnpjeTel.join(' | ') : '';
+           let contatosHeader = cnpjeTel.length > 0 ? cnpjeTel.join(' · ') : '';
+           const tipoExibir = (function () {
+               const t = String(doc.tipo || '').toUpperCase();
+               if (t.indexOf('ORCAMENTO') >= 0 || t.indexOf('ORÇAMENTO') >= 0) return 'ORÇAMENTO';
+               if (t === 'VENDA') return 'PEDIDO';
+               if (t.indexOf('ORDEM') >= 0) return 'ORDEM DE SERVIÇO';
+               return doc.tipo || 'DOCUMENTO';
+           })();
+           const nomeEmpresaPdf = (window.empresaGlobal && window.empresaGlobal.nome) || 'FH CONSTRUÇÕES';
 
            const htmlPDF = `
                <html>
                <head>
                    <title>${nomeArqPdf}</title>
                    <style>
-                       @page { size: A4; margin: 10mm; }
+                       @page { size: A4; margin: 12mm 12mm 14mm 12mm; }
                        body {
-                           font-family: 'Segoe UI', Arial, sans-serif; color: #333; font-size: 11px; margin: 0; padding: 0;
+                           font-family: 'Calibri', 'Segoe UI', Arial, sans-serif; color: #1a2332; font-size: 11px; margin: 0; padding: 0;
                            -webkit-print-color-adjust: exact; print-color-adjust: exact;
-                           background: #eceff1;
+                           background: #e8e4dc;
                        }
                        #pdf-export-root {
                            box-sizing: border-box;
-                           width: 190mm;
-                           max-width: 190mm;
-                           margin: 10mm auto;
-                           padding: 0;
+                           width: 186mm;
+                           max-width: 186mm;
+                           margin: 8mm auto;
+                           padding: 0 0 8px 0;
                            background: #ffffff;
+                           box-shadow: 0 2px 18px rgba(13, 42, 74, 0.12);
                        }
+                       .barra-topo { height: 7px; background: #0d2a4a; }
+                       .barra-ouro { height: 3px; background: linear-gradient(90deg, #0d2a4a 0%, #c4a035 50%, #0d2a4a 100%); }
                        
-                       .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid #2c3e50; padding-bottom: 15px; margin-bottom: 15px; }
-                       .logo-container { width: 25%; text-align: left; }
-                       .logo-img { max-height: 65px; max-width: 100%; object-fit: contain; }
-                       .empresa-info { width: 45%; text-align: center; }
-                       .empresa-nome { font-size: 15px; font-weight: bold; color: #2c3e50; text-transform: uppercase; margin-bottom: 3px; }
-                       .empresa-detalhes { font-size: 10px; color: #555; }
-                       .doc-info { width: 30%; text-align: right; }
-                       .doc-tipo { font-size: 12px; font-weight: bold; color: #7f8c8d; text-transform: uppercase; letter-spacing: 1px; }
-                       .doc-numero { font-size: 20px; font-weight: 900; color: #e74c3c; margin: 4px 0; }
+                       .header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 12px 18px; gap: 12px; }
+                       .logo-container { width: 34%; text-align: left; }
+                       .logo-img { max-height: 78px; max-width: 100%; object-fit: contain; display: block; }
+                       .empresa-info { width: 38%; text-align: left; }
+                       .empresa-nome { font-size: 13px; font-weight: 800; color: #0d2a4a; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px; }
+                       .empresa-detalhes { font-size: 9.5px; color: #5c6777; line-height: 1.45; }
+                       .doc-info { width: 28%; text-align: right; }
+                       .doc-tipo { display: inline-block; font-size: 10px; font-weight: 800; color: #ffffff; background: #0d2a4a; padding: 4px 10px; letter-spacing: 1.4px; border-radius: 2px; }
+                       .doc-numero { font-size: 22px; font-weight: 900; color: #c4a035; margin: 6px 0 2px 0; letter-spacing: 0.5px; }
+                       .doc-emissao { font-size: 9.5px; color: #5c6777; }
                        
-                       .info-card { background-color: #f8f9fa; border: 1px solid #e9ecef; border-radius: 6px; padding: 10px; margin-bottom: 10px; }
-                       .card-title { font-size: 10px; font-weight: 800; color: #34495e; text-transform: uppercase; margin-bottom: 8px; border-bottom: 1px solid #dee2e6; padding-bottom: 4px; letter-spacing: 0.5px; }
+                       .info-card { background: #f7f5f0; border: 1px solid #e6dfd0; border-left: 4px solid #c4a035; border-radius: 0 6px 6px 0; padding: 11px 14px; margin: 0 18px 12px 18px; }
+                       .card-title { font-size: 10px; font-weight: 800; color: #0d2a4a; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 1px; }
                        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-                       .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-                       .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; }
+                       .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; font-size: 10.5px; }
+                       .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; font-size: 10.5px; }
                        
-                       .tabelas-container { display: flex; gap: 15px; margin-top: 15px; }
-                       .tabela-box { flex: 1; }
-                       .tabela-bonita { width: 100%; border-collapse: collapse; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px #dee2e6; }
-                       .tabela-bonita th { background-color: #2c3e50; color: #ffffff; padding: 4px 6px; font-size: 10px; text-transform: uppercase; }
-                       .tabela-bonita td { border-bottom: 1px solid #e9ecef; }
-                       .tabela-bonita tbody tr:nth-child(even) { background-color: #f8f9fa; }
-                       .tabela-bonita tfoot th { background-color: #e9ecef; color: #2c3e50; font-size: 11px; border-top: 2px solid #ced4da; padding: 6px; }
+                       .tabela-box { margin: 0 18px 14px 18px; }
+                       .tabela-bonita { width: 100%; border-collapse: collapse; overflow: hidden; }
+                       .tabela-bonita th { background-color: #0d2a4a; color: #ffffff; padding: 7px 8px; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.6px; border-bottom: 2px solid #c4a035; }
+                       .tabela-bonita td { border-bottom: 1px solid #eee6d8; padding: 5px 8px; }
+                       .tabela-bonita tbody tr:nth-child(even) { background-color: #faf8f3; }
+                       .tabela-bonita tfoot th { background-color: #f3eee3; color: #0d2a4a; font-size: 11px; border-top: 2px solid #c4a035; padding: 7px 8px; }
                        
                        .text-right { text-align: right; }
                        .text-center { text-align: center; }
-                       .text-muted { color: #6c757d; font-style: italic; }
+                       .text-muted { color: #8a93a0; font-style: italic; }
                        
-                       .total-destaque { background-color: #2c3e50; color: #ffffff; font-size: 16px; font-weight: 900; text-align: right; padding: 10px 15px; margin-top: 15px; border-radius: 6px; }
-                       .foto-box { text-align: center; margin-top: 15px; background: #f8f9fa; padding: 10px; border-radius: 6px; border: 1px solid #e9ecef; }
-                       .foto-box img { max-height: 180px; border-radius: 4px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+                       .total-destaque { background: #0d2a4a; color: #ffffff; font-size: 15px; font-weight: 900; text-align: right; padding: 11px 18px; margin: 4px 18px 12px 18px; letter-spacing: 0.4px; border-bottom: 3px solid #c4a035; }
+                       .foto-box { text-align: center; margin: 0 18px 12px 18px; background: #f7f5f0; padding: 10px; border: 1px solid #e6dfd0; }
+                       .foto-box img { max-height: 180px; border-radius: 4px; }
                        
-                       .area-assinaturas { display: flex; justify-content: space-around; margin-top: 25px; align-items: flex-end; }
+                       .area-assinaturas { display: flex; justify-content: space-around; margin: 28px 18px 8px 18px; align-items: flex-end; }
                        .ass-box { text-align: center; width: 40%; }
                        .ass-box img { max-height: 60px; margin-bottom: 5px; }
-                       .ass-linha { border-top: 1px solid #34495e; padding-top: 4px; font-size: 10px; font-weight: bold; text-transform: uppercase; }
-                       .ass-nome { font-size: 11px; color: #555; margin-top: 2px; }
+                       .ass-linha { border-top: 1px solid #0d2a4a; padding-top: 5px; font-size: 9.5px; font-weight: 700; text-transform: uppercase; color: #0d2a4a; letter-spacing: 0.5px; }
+                       .ass-nome { font-size: 11px; color: #5c6777; margin-top: 2px; }
                        
-                       .rodape { text-align: center; margin-top: 20px; font-size: 9px; color: #adb5bd; border-top: 1px dashed #dee2e6; padding-top: 8px; }
+                       .bloco-agradecimento { text-align: center; margin: 18px 18px 8px 18px; padding: 14px 12px 12px 12px; background: #f7f5f0; border-top: 2px solid #c4a035; border-bottom: 2px solid #0d2a4a; }
+                       .ag-titulo { font-size: 13px; font-weight: 800; color: #0d2a4a; margin: 0 0 4px 0; letter-spacing: 0.4px; }
+                       .ag-texto { font-size: 10px; color: #5c6777; margin: 0 0 6px 0; }
+                       .ag-empresa { font-size: 11px; font-weight: 800; color: #c4a035; margin: 0; letter-spacing: 1.2px; text-transform: uppercase; }
+                       
+                       .rodape { text-align: center; margin: 10px 18px 12px 18px; font-size: 8.5px; color: #8a93a0; border-top: 1px solid #e6dfd0; padding-top: 8px; line-height: 1.5; }
                        ${paraCliente ? '#pdf-export-root { user-select: none; -webkit-user-select: none; }' : ''}
                        .pdf-marca-dagua {
                            position: fixed; top: 45%; left: 50%; transform: translate(-50%, -50%) rotate(-35deg);
@@ -288,17 +303,19 @@
                <body ${paraCliente ? 'oncontextmenu="return false;"' : ''} style="${opts.semToolbar ? 'padding: 12px;' : 'padding-bottom: 90px;'}">
                    ${paraCliente ? '<div class="pdf-marca-dagua">CÓPIA PARA CLIENTE — SOMENTE LEITURA</div>' : ''}
                    <div id="pdf-export-root" style="position: relative; z-index: 1;">
+                   <div class="barra-topo"></div>
+                   <div class="barra-ouro"></div>
                    <div class="header">
                        <div class="logo-container">${logoHeader}</div>
                        <div class="empresa-info">
-                           <div class="empresa-nome">${window.empresaGlobal.nome}</div>
-                           <div class="empresa-detalhes">${window.empresaGlobal.endereco}</div>
+                           <div class="empresa-nome">${nomeEmpresaPdf}</div>
+                           <div class="empresa-detalhes">${window.empresaGlobal.endereco || ''}</div>
                            <div class="empresa-detalhes">${contatosHeader}</div>
                        </div>
                        <div class="doc-info">
-                           <div class="doc-tipo">${doc.tipo}</div>
+                           <div class="doc-tipo">${tipoExibir}</div>
                            <div class="doc-numero">Nº ${doc.os || 'S/N'}</div>
-                           <div style="font-size: 10px; color: #7f8c8d;">Emitido em: ${doc.dataStr.split(' ')[0]}</div>
+                           <div class="doc-emissao">Emitido em ${doc.dataStr.split(' ')[0]}</div>
                        </div>
                    </div>
 
@@ -307,18 +324,23 @@
                    ${obsHTML}
 
                    <div class="total-destaque">TOTAL GERAL: R$ ${parseFloat(doc.total).toFixed(2)}</div>
-                   ${window._htmlPagamentoNotaDoc(doc)}
+                   <div style="margin: 0 18px 12px 18px;">${window._htmlPagamentoNotaDoc(doc)}</div>
                    
                    ${fotoHTML}
 
                    <div class="area-assinaturas">
-                       <div class="ass-box" style="margin-top: 40px;">
-                           <div class="ass-linha">Assinatura da Empresa / Técnico</div>
+                       <div class="ass-box" style="margin-top: 36px;">
+                           <div class="ass-linha">Assinatura da empresa / técnico</div>
                        </div>
                        ${assinaturaHTML}
                    </div>
 
-                   <div class="rodape">Documento gerado eletronicamente pelo sistema FH CONSTRUÇÕES CIVIS LTDA.${paraCliente ? ' — Versão para envio ao cliente (protegida contra edição).' : ''}</div>
+                   <div class="bloco-agradecimento">
+                       <p class="ag-titulo">Agradecemos a sua preferência!</p>
+                       <p class="ag-texto">É um prazer atender você. Estamos à disposição para o que precisar.</p>
+                       <p class="ag-empresa">${nomeEmpresaPdf}</p>
+                   </div>
+                   <div class="rodape">Documento gerado eletronicamente pela ${nomeEmpresaPdf}.${paraCliente ? ' Versão para envio ao cliente (protegida contra edição).' : ''} ${contatosHeader ? '<br>' + contatosHeader : ''}</div>
                    </div>
                    ${opts.semToolbar ? '' : window._rodapeBotoesPdf(modo, nomeArqPdf)}
                </body>
@@ -395,7 +417,8 @@
         `;
     }
 
-    let logoCupom = window.empresaGlobal.logo ? `<div class="center"><img src="${window.empresaGlobal.logo}" style="max-height: 60px; margin-bottom: 5px;"></div>` : '';
+    const srcLogoCupom = (window.obterSrcLogoPdf && window.obterSrcLogoPdf()) || window.LOGO_FH_DATAURL || window.empresaGlobal.logo || '';
+    let logoCupom = srcLogoCupom ? `<div class="center"><img src="${srcLogoCupom}" style="max-height: 70px; margin-bottom: 6px;"></div>` : '';
     let contatoCupom = [];
     if(window.empresaGlobal.cnpj) contatoCupom.push(`CNPJ: ${window.empresaGlobal.cnpj}`);
     if(window.empresaGlobal.telefone) contatoCupom.push(`Tel: ${window.empresaGlobal.telefone}`);
