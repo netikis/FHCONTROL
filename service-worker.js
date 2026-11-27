@@ -1,9 +1,10 @@
-const CACHE_NAME = 'fh-control-v1';
+const CACHE_NAME = 'fh-control-v2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './css/styles.css',
   './js/helpers.js',
+  './js/documentos.js',
   './js/cadastros.js',
   './js/registro.js',
   './js/banco.js',

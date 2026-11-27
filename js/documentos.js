@@ -256,6 +256,10 @@
                        .text-muted { color: #8a93a0; font-style: italic; }
                        
                        .total-destaque { background: #0d2a4a; color: #ffffff; font-size: 15px; font-weight: 900; text-align: right; padding: 11px 18px; margin: 4px 18px 12px 18px; letter-spacing: 0.4px; border-bottom: 3px solid #c4a035; }
+                       .total-fechamento { margin: 4px 18px 12px 18px; overflow: hidden; border: 1px solid #e6dfd0; }
+                       .tf-linha { display: flex; justify-content: space-between; gap: 12px; padding: 7px 16px; font-size: 11px; background: #f7f5f0; color: #0d2a4a; border-bottom: 1px solid #eee6d8; }
+                       .tf-desc { color: #a94442; font-weight: 700; }
+                       .tf-total { background: #0d2a4a; color: #ffffff; font-size: 15px; font-weight: 900; display: flex; justify-content: space-between; padding: 11px 16px; letter-spacing: 0.4px; border-bottom: 3px solid #c4a035; }
                        .foto-box { text-align: center; margin: 0 18px 12px 18px; background: #f7f5f0; padding: 10px; border: 1px solid #e6dfd0; }
                        .foto-box img { max-height: 180px; border-radius: 4px; }
                        
@@ -323,7 +327,7 @@
                    ${htmlTabelas}
                    ${obsHTML}
 
-                   <div class="total-destaque">TOTAL GERAL: R$ ${parseFloat(doc.total).toFixed(2)}</div>
+                   ${window.htmlFechamentoTotaisDoc ? window.htmlFechamentoTotaisDoc(doc) : `<div class="total-destaque">TOTAL GERAL: R$ ${parseFloat(doc.total).toFixed(2)}</div>`}
                    <div style="margin: 0 18px 12px 18px;">${window._htmlPagamentoNotaDoc(doc)}</div>
                    
                    ${fotoHTML}
@@ -457,7 +461,18 @@
             <div class="line"></div>
             <table>${itensHtml}</table>
             <div class="line"></div>
-            <div style="text-align:right; font-size:14px;" class="bold">TOTAL: R$ ${parseFloat(doc.total).toFixed(2)}</div>
+            ${(function() {
+                const linhasD = window.descontosEfetivosDoc ? window.descontosEfetivosDoc(doc) : [];
+                if (!linhasD.length) return `<div style="text-align:right; font-size:14px;" class="bold">TOTAL: R$ ${parseFloat(doc.total).toFixed(2)}</div>`;
+                const sub = window.subtotalDoc ? window.subtotalDoc(doc) : (parseFloat(doc.total) || 0);
+                let h = `<div style="text-align:right; font-size:12px;">Subtotal: R$ ${sub.toFixed(2)}</div>`;
+                linhasD.forEach(function(d) {
+                    const val = window.valorLinhaDesconto(d, sub);
+                    h += `<div style="text-align:right; font-size:11px;">${window.rotuloLinhaDesconto(d)}: - R$ ${val.toFixed(2)}</div>`;
+                });
+                h += `<div style="text-align:right; font-size:14px;" class="bold">TOTAL: R$ ${parseFloat(doc.total).toFixed(2)}</div>`;
+                return h;
+            })()}
             ${window._htmlPagamentoNotaDoc(doc).replace(/font-size:15px/g, 'font-size:13px').replace(/font-size:10px/g, 'font-size:9px')}
             ${htmlTroco}
             <div class="line"></div>
@@ -507,6 +522,15 @@
                msg += `- ${d.nome}${det}: R$ ${i.valor.toFixed(2)}\n`;
            });
            
+           const linhasDescWa = window.descontosEfetivosDoc ? window.descontosEfetivosDoc(v) : [];
+           if (linhasDescWa.length) {
+               const subWa = window.subtotalDoc ? window.subtotalDoc(v) : (parseFloat(v.total) || 0);
+               msg += `\n*Subtotal: R$ ${subWa.toFixed(2)}*\n`;
+               linhasDescWa.forEach(function(d) {
+                   const val = window.valorLinhaDesconto(d, subWa);
+                   msg += `*${window.rotuloLinhaDesconto(d)}:* - R$ ${val.toFixed(2)}\n`;
+               });
+           }
            msg += `\n*Valor Total: R$ ${parseFloat(v.total).toFixed(2)}*\n`;
            const recebidoWa = window._totalRecebidoDoc(v);
            const saldoWa = window._saldoDevedorDoc(v);

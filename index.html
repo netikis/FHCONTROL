@@ -549,17 +549,20 @@
         <div id="listaCarrinho" style="font-size: 13px;">Nenhum item adicionado no momento.</div>
         
         <div class="bloco-lancamento" style="margin-top: 15px; background-color: #1a252f;">
-            <div class="row" style="align-items: center;">
-                <div class="col"><label>Desconto R$</label><input type="number" id="vendaDescontoReais" step="0.01" value="0" oninput="calcularTotalComDesconto()"></div>
-                <div class="col"><label>Desconto %</label><input type="number" id="vendaDescontoPerc" step="0.1" value="0" oninput="calcularTotalComDesconto()"></div>
-                <div class="col"><label style="color: #f1c40f;">Valor Recebido (R$)</label><input type="number" id="vendaValorRecebido" step="0.01" placeholder="Dinheiro dado pelo cliente..." oninput="calcularTotalComDesconto()"></div>
-            </div>
-            <div class="row" style="align-items: center; margin-top: 10px;">
+            <div style="font-size: 13px; font-weight: 800; color: #f1c40f; letter-spacing: 0.5px; margin-bottom: 6px;">DESCONTO / ABATIMENTO</div>
+            <p style="font-size: 11px; color: #bdc3c7; margin: 0 0 10px 0;">Preencha uma linha e outra aparece. Informe se o desconto é em R$, em % ou em um produto (nome + valor).</p>
+            <div id="vendaListaDescontos"></div>
+            <div class="row" style="align-items: center; margin-top: 12px; border-top: 1px solid #7f8c8d; padding-top: 10px;">
+                <div class="col" style="flex: 1;">
+                    <label style="color: #f1c40f;">Valor Recebido (R$)</label>
+                    <input type="number" id="vendaValorRecebido" step="0.01" placeholder="Dinheiro dado pelo cliente..." oninput="calcularTotalComDesconto()">
+                </div>
                 <div class="col" style="text-align: left;">
                     <div style="font-size: 16px; color: #f1c40f; font-weight: bold;" id="vendaTrocoTxt">Troco: R$ 0,00</div>
                 </div>
                 <div class="col" style="text-align: right;">
                     <div style="font-size: 12px; color: #bdc3c7;">Subtotal: <span id="vendaSubtotalTxt">R$ 0,00</span></div>
+                    <div style="font-size: 12px; color: #e67e22; display: none;" id="vendaDescontoTxt">Descontos: R$ 0,00</div>
                     <div style="font-size: 22px; color: #2ecc71; font-weight: bold;" id="vendaTotalFinalTxt">TOTAL: R$ 0,00</div>
                 </div>
             </div>
@@ -707,6 +710,13 @@
         <div style="background-color: #1a252f; padding: 12px; border-radius: 6px; margin-top: 15px;">
             <h4 style="margin-top: 0; color: #ffffff; font-size: 14px;">Lista do Carrinho da OS</h4>
             <div id="listaCarrinhoOS" style="margin-bottom: 10px; font-size: 13px;">Nenhum material/serviço lançado.</div>
+            <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #7f8c8d;">
+                <div style="font-size: 13px; font-weight: 800; color: #f1c40f; letter-spacing: 0.5px; margin-bottom: 6px;">DESCONTO / ABATIMENTO</div>
+                <p style="font-size: 11px; color: #bdc3c7; margin: 0 0 10px 0;">Preencha uma linha e outra aparece. R$, % ou produto (nome + valor).</p>
+                <div id="osListaDescontos"></div>
+            </div>
+            <div style="text-align: right; margin-top: 8px; font-size: 12px; color: #bdc3c7;" id="osSubtotalTxt">Subtotal: R$ 0,00</div>
+            <div style="text-align: right; font-size: 12px; color: #e67e22; display: none;" id="osDescontoTxt">Descontos: R$ 0,00</div>
             <div class="cart-total" id="osTotalGeral" style="border-top: 1px solid #7f8c8d; padding-top: 10px; color: #2ecc71;">TOTAL OS: R$ 0,00</div>
         </div>
 
@@ -1566,6 +1576,10 @@ window.excluirTodosProdutos = async function() {
        
        carrinhoVenda = []; window.atualizarCarrinhoVenda();
        carrinhoOS = []; window.atualizarCarrinhoOS();
+       if (window.limparFormDescontos) {
+           window.limparFormDescontos('venda');
+           window.limparFormDescontos('os');
+       }
        
        document.getElementById('vendaClienteBusca').value = '';
        document.getElementById('vendaObservacao').value = '';
@@ -2137,11 +2151,14 @@ window.addAoCarrinhoVenda_Estoque = function() {
        window.calcularTotalComDesconto = function() {
     const subtotalTxt = document.getElementById('vendaSubtotalTxt').innerText.replace('R$ ', '');
     const subtotal = parseFloat(subtotalTxt) || 0;
-    const descReais = parseFloat(document.getElementById('vendaDescontoReais').value) || 0;
-    const descPerc = parseFloat(document.getElementById('vendaDescontoPerc').value) || 0;
-    
-    let totalDesconto = descReais + (subtotal * (descPerc / 100));
+    const descontos = window.coletarDescontosDoForm ? window.coletarDescontosDoForm('venda') : [];
+    const totalDesconto = window.totalDescontosLista ? window.totalDescontosLista(descontos, subtotal) : 0;
     let totalFinal = Math.max(0, subtotal - totalDesconto);
+    const descEl = document.getElementById('vendaDescontoTxt');
+    if (descEl) {
+        descEl.innerText = `Descontos: R$ ${totalDesconto.toFixed(2)}`;
+        descEl.style.display = totalDesconto > 0.009 ? 'block' : 'none';
+    }
     document.getElementById('vendaTotalFinalTxt').innerText = `TOTAL: R$ ${totalFinal.toFixed(2)}`;
 
     // --- MÁGICA DO TROCO ---
@@ -2205,6 +2222,9 @@ window.finalizarVenda = async function(event) {
         }
 
         const itensCongelados = JSON.parse(JSON.stringify(carrinhoVenda));
+        const descontosVenda = window.coletarDescontosDoForm ? window.coletarDescontosDoForm('venda') : [];
+        const subtotalVenda = itensCongelados.reduce(function(acc, i) { return acc + (Number(i.valor) || 0); }, 0);
+        const descontoTotalVenda = window.totalDescontosLista ? window.totalDescontosLista(descontosVenda, subtotalVenda) : 0;
 
         if (tipoDocSelecionado === 'VENDA') {
             const estoqueOk = await window.simularEstoqueAposTroca(dbBanco, itensCongelados, idNotaEditada, originalDoc, 'VENDA');
@@ -2246,7 +2266,10 @@ window.finalizarVenda = async function(event) {
             timestamp: tsDoc,
             clienteId: cId, 
             clienteNome: cNome, 
-            itens: itensCongelados, 
+            itens: itensCongelados,
+            subtotal: subtotalVenda,
+            descontos: descontosVenda,
+            descontoTotal: descontoTotalVenda,
             total: total,
             valorRecebido: valorRecebido, 
             troco: troco,
@@ -2293,6 +2316,7 @@ window.finalizarVenda = async function(event) {
             : (tipoDocSelecionado === 'ORCAMENTO' ? "Orçamento salvo (simulação — estoque não foi baixado)!" : "Venda Registrada!"));
         
         carrinhoVenda = []; window.atualizarCarrinhoVenda();
+        if (window.limparFormDescontos) window.limparFormDescontos('venda');
         document.getElementById('vendaClienteBusca').value = '';
         document.getElementById('vendaObservacao').value = '';
         document.getElementById('vendaStatusPag').value = 'PAGO';
@@ -2651,8 +2675,18 @@ window.sincronizarTotaisDoDia = async function() {
            let kmFin = parseFloat(document.getElementById('osKmFinal').value) || 0;
            let km = kmFin > kmIni ? (kmFin - kmIni) : 0;
            let valKm = parseFloat(document.getElementById('osValorKm').value) || 0;
-           
-           document.getElementById('osTotalGeral').innerText = `TOTAL OS: R$ ${(tItens + (km * valKm)).toFixed(2)}`;
+           const subtotalOS = tItens + (km * valKm);
+           const descontosOS = window.coletarDescontosDoForm ? window.coletarDescontosDoForm('os') : [];
+           const descOS = window.totalDescontosLista ? window.totalDescontosLista(descontosOS, subtotalOS) : 0;
+           const totalOS = Math.max(0, subtotalOS - descOS);
+           const subEl = document.getElementById('osSubtotalTxt');
+           if (subEl) subEl.innerText = `Subtotal: R$ ${subtotalOS.toFixed(2)}`;
+           const descEl = document.getElementById('osDescontoTxt');
+           if (descEl) {
+               descEl.innerText = `Descontos: R$ ${descOS.toFixed(2)}`;
+               descEl.style.display = descOS > 0.009 ? 'block' : 'none';
+           }
+           document.getElementById('osTotalGeral').innerText = `TOTAL OS: R$ ${totalOS.toFixed(2)}`;
            if (window.atualizarResumoEstoqueOS) window.atualizarResumoEstoqueOS();
        }
 
@@ -2682,9 +2716,12 @@ window.salvarOrdemDeServico = async function(event) {
     let kmFin = parseFloat(document.getElementById('osKmFinal').value) || 0;
     let kTotal = kmFin > kmIni ? (kmFin - kmIni) : 0;
     let tKm = kTotal * (parseFloat(document.getElementById('osValorKm').value) || 0);
-    let totalGeral = tItens + tKm;
+    let subtotalOS = tItens + tKm;
+    const descontosOS = window.coletarDescontosDoForm ? window.coletarDescontosDoForm('os') : [];
+    const descontoTotalOS = window.totalDescontosLista ? window.totalDescontosLista(descontosOS, subtotalOS) : 0;
+    let totalGeral = Math.max(0, subtotalOS - descontoTotalOS);
 
-    if (totalGeral <= 0) return alert("O total da OS está zerado. Inclua itens no carrinho ou deslocamento (km × valor).");
+    if (subtotalOS <= 0) return alert("O total da OS está zerado. Inclua itens no carrinho ou deslocamento (km × valor).");
 
     const idNotaEditada = sessionStorage.getItem('idNotaEditando') || window.editandoDocId || null;
     const btnEdOS = document.getElementById('btnCancelarEdicaoOS');
@@ -2745,7 +2782,10 @@ window.salvarOrdemDeServico = async function(event) {
             pessoas: document.getElementById('osQtdPessoas').value || 1,
             kmInicial: kmIni, kmFinal: kmFin, kmTotal: kTotal, kmValor: document.getElementById('osValorKm').value || 0,
             kmCusto: tKm, 
-            itens: itensOSCongelados, 
+            itens: itensOSCongelados,
+            subtotal: subtotalOS,
+            descontos: descontosOS,
+            descontoTotal: descontoTotalOS,
             total: totalGeral, 
             fotoAnexo: window.fotoAtualOS_Base64 || (originalDoc.fotoAnexo || ''), 
             assinaturaBase64: originalDoc.assinaturaBase64 ? originalDoc.assinaturaBase64 : null,
@@ -2785,7 +2825,8 @@ window.salvarOrdemDeServico = async function(event) {
         
         alert(idNotaEditada ? "Ordem de Serviço Atualizada!" : "OS Salva! Estoque atualizado.");
         
-        carrinhoOS = []; window.atualizarCarrinhoOS(); 
+        carrinhoOS = []; window.atualizarCarrinhoOS();
+        if (window.limparFormDescontos) window.limparFormDescontos('os');
         ['osClienteBusca','osEquipe','osInicio','osFim','osObservacao'].forEach(id=> { if(document.getElementById(id)) document.getElementById(id).value=''; });
         if(document.getElementById('osKmInicial')) document.getElementById('osKmInicial').value='0'; 
         if(document.getElementById('osKmFinal')) document.getElementById('osKmFinal').value='0';
@@ -2816,6 +2857,9 @@ window.salvarOrdemDeServico = async function(event) {
            let kmFin = parseFloat(document.getElementById('osKmFinal').value) || 0;
            let km = kmFin > kmIni ? (kmFin - kmIni) : 0;
            
+           const subtotalRascunho = carrinhoOS.reduce((acc, i) => acc + i.valor, 0) + (km * valKm);
+           const descontosRascunho = window.coletarDescontosDoForm ? window.coletarDescontosDoForm('os') : [];
+           const descRascunho = window.totalDescontosLista ? window.totalDescontosLista(descontosRascunho, subtotalRascunho) : 0;
            let objVirtual = {
                os: document.getElementById('osNumero').value,
                tipo: 'ORDEM DE SERVIÇO',
@@ -2825,7 +2869,11 @@ window.salvarOrdemDeServico = async function(event) {
                fim: document.getElementById('osFim').value,
                pessoas: document.getElementById('osQtdPessoas').value,
                kmInicial: kmIni, kmFinal: kmFin, kmTotal: km, kmValor: valKm, kmCusto: km * valKm,
-               itens: carrinhoOS, total: carrinhoOS.reduce((acc, i) => acc + i.valor, 0) + (km * valKm),
+               itens: carrinhoOS,
+               subtotal: subtotalRascunho,
+               descontos: descontosRascunho,
+               descontoTotal: descRascunho,
+               total: Math.max(0, subtotalRascunho - descRascunho),
                fotoAnexo: fotoAtualOS_Base64, dataStr: new Date().toLocaleString('pt-BR'),
                vendedor: window.usuarioLogado ? window.usuarioLogado.nome : 'Sistema',
                observacao: document.getElementById('osObservacao').value
@@ -3043,6 +3091,7 @@ window.editarDocumentoCaixa = function(id) {
             document.getElementById('vendaObservacao').value = doc.observacao || '';
             
             carrinhoVenda = carrinhoClonado; // Recebe o clone
+            if (window.preencherFormDescontos) window.preencherFormDescontos('venda', window.descontosEfetivosDoc ? window.descontosEfetivosDoc(doc) : (doc.descontos || []));
             window.atualizarCarrinhoVenda();
             
             if(document.getElementById('btnCancelarEdicaoVenda')) document.getElementById('btnCancelarEdicaoVenda').style.display = 'block';
@@ -3069,6 +3118,7 @@ window.editarDocumentoCaixa = function(id) {
             document.getElementById('osObservacao').value = doc.observacao || '';
             
             carrinhoOS = carrinhoClonado; // Recebe o clone
+            if (window.preencherFormDescontos) window.preencherFormDescontos('os', window.descontosEfetivosDoc ? window.descontosEfetivosDoc(doc) : (doc.descontos || []));
             
             fotoAtualOS_Base64 = doc.fotoAnexo || '';
             if(fotoAtualOS_Base64) {

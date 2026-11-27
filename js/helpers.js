@@ -118,6 +118,237 @@ window.textoDetalheLinhaCarrinho = function(item) {
     return `${window.formatQtdEstoque(d.qtd)} ${d.un} × R$ ${(Number(d.precoUn) || 0).toFixed(2)} = R$ ${(Number(d.total) || 0).toFixed(2)}`;
 };
 
+window._escHtml = function(s) {
+    return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+};
+
+window.descontoLinhaVazia = function() {
+    return { tipo: 'reais', descricao: '', valor: '' };
+};
+
+window._tipoDescontoNorm = function(tipo) {
+    const t = String(tipo || 'reais').toLowerCase();
+    if (t === '%' || t === 'percentual' || t === 'perc' || t === 'porcentagem') return 'perc';
+    if (t === 'produto' || t === 'prod') return 'produto';
+    return 'reais';
+};
+
+window.normalizarListaDescontos = function(lista) {
+    if (!lista) return [];
+    const arr = Array.isArray(lista) ? lista : Object.values(lista);
+    return arr.map(function(d) {
+        d = d || {};
+        return {
+            tipo: window._tipoDescontoNorm(d.tipo),
+            descricao: String(d.descricao || '').trim(),
+            valor: parseFloat(d.valor) || 0
+        };
+    }).filter(function(d) {
+        return (parseFloat(d.valor) || 0) > 0;
+    });
+};
+
+window.valorLinhaDesconto = function(linha, subtotal) {
+    if (!linha) return 0;
+    const v = parseFloat(linha.valor) || 0;
+    if (v <= 0) return 0;
+    if (window._tipoDescontoNorm(linha.tipo) === 'perc') {
+        return Math.max(0, (parseFloat(subtotal) || 0) * (v / 100));
+    }
+    return v;
+};
+
+window.totalDescontosLista = function(lista, subtotal) {
+    let t = 0;
+    window.normalizarListaDescontos(lista).forEach(function(d) {
+        t += window.valorLinhaDesconto(d, subtotal);
+    });
+    const sub = Math.max(0, parseFloat(subtotal) || 0);
+    return Math.min(Math.max(0, t), sub);
+};
+
+window.rotuloLinhaDesconto = function(linha) {
+    linha = linha || {};
+    const desc = String(linha.descricao || '').trim();
+    const tipo = window._tipoDescontoNorm(linha.tipo);
+    if (tipo === 'perc') {
+        const p = parseFloat(linha.valor) || 0;
+        const pTxt = p % 1 ? p.toFixed(1) : String(p);
+        return desc ? ('Desconto ' + pTxt + '% — ' + desc) : ('Desconto ' + pTxt + '%');
+    }
+    if (tipo === 'produto') {
+        return desc ? ('Desconto produto: ' + desc) : 'Desconto em produto';
+    }
+    return desc ? ('Abatimento — ' + desc) : 'Abatimento';
+};
+
+window.subtotalDoc = function(doc) {
+    if (!doc) return 0;
+    if (doc.subtotal != null && doc.subtotal !== '') {
+        const s = parseFloat(doc.subtotal);
+        if (!isNaN(s)) return s;
+    }
+    let itens = doc.itens ? (Array.isArray(doc.itens) ? doc.itens : Object.values(doc.itens)) : [];
+    let t = 0;
+    itens.forEach(function(i) { t += Number(i.valor) || 0; });
+    t += parseFloat(doc.kmCusto) || 0;
+    return t;
+};
+
+window.descontosDoDoc = function(doc) {
+    if (!doc) return [];
+    if (doc.descontos) return window.normalizarListaDescontos(doc.descontos);
+    const arr = [];
+    const r = parseFloat(doc.descontoReais) || 0;
+    const p = parseFloat(doc.descontoPerc) || 0;
+    if (r > 0) arr.push({ tipo: 'reais', descricao: '', valor: r });
+    if (p > 0) arr.push({ tipo: 'perc', descricao: '', valor: p });
+    return arr;
+};
+
+window.descontosEfetivosDoc = function(doc) {
+    const lista = window.descontosDoDoc(doc);
+    if (lista.length) return lista;
+    const sub = window.subtotalDoc(doc);
+    const tot = parseFloat(doc && doc.total) || 0;
+    const diff = Math.round((sub - tot) * 100) / 100;
+    if (diff > 0.009) return [{ tipo: 'reais', descricao: 'Desconto', valor: diff }];
+    return [];
+};
+
+window.htmlFechamentoTotaisDoc = function(doc) {
+    const sub = window.subtotalDoc(doc);
+    const linhas = window.descontosEfetivosDoc(doc);
+    const tot = parseFloat(doc && doc.total) || 0;
+    let inner = '';
+    if (linhas.length) {
+        inner += `<div class="tf-linha"><span>Subtotal</span><span>R$ ${sub.toFixed(2)}</span></div>`;
+        linhas.forEach(function(d) {
+            const val = window.valorLinhaDesconto(d, sub);
+            inner += `<div class="tf-linha tf-desc"><span>${window._escHtml(window.rotuloLinhaDesconto(d))}</span><span>- R$ ${val.toFixed(2)}</span></div>`;
+        });
+    }
+    inner += `<div class="tf-total"><span>TOTAL GERAL</span><span>R$ ${tot.toFixed(2)}</span></div>`;
+    return `<div class="total-fechamento">${inner}</div>`;
+};
+
+window._keyDescontosForm = function(prefixo) {
+    return '_descontosForm_' + prefixo;
+};
+
+window.renderFormDescontos = function(prefixo, focusId) {
+    const wrap = document.getElementById(prefixo + 'ListaDescontos');
+    if (!wrap) return;
+    const key = window._keyDescontosForm(prefixo);
+    if (!Array.isArray(window[key]) || window[key].length === 0) {
+        window[key] = [window.descontoLinhaVazia()];
+    }
+    const lista = window[key];
+    const ultima = lista[lista.length - 1];
+    const ultimaCheia = ultima && ((parseFloat(ultima.valor) || 0) > 0 || String(ultima.descricao || '').trim());
+    if (ultimaCheia) lista.push(window.descontoLinhaVazia());
+    const listDatalist = prefixo === 'os' ? 'listaProdutosEstoqueOS' : 'listaProdutosEstoqueVenda';
+    let html = '';
+    lista.forEach(function(d, i) {
+        const tipo = window._tipoDescontoNorm(d.tipo);
+        const phDesc = tipo === 'produto'
+            ? 'Nome do produto com desconto'
+            : (tipo === 'perc' ? 'Motivo (opcional)' : 'Motivo / abatimento (opcional)');
+        const labVal = tipo === 'perc' ? 'Valor %' : 'Valor R$';
+        const step = tipo === 'perc' ? '0.1' : '0.01';
+        const valAttr = (d.valor === '' || d.valor == null) ? '' : d.valor;
+        const listAttr = tipo === 'produto' ? (' list="' + listDatalist + '"') : '';
+        html += `<div class="row form-group" data-idx="${i}" style="align-items:flex-end; margin-bottom:6px;">
+            <div class="col" style="flex:0.95;">
+                <label>Tipo</label>
+                <select id="${prefixo}DescTipo${i}" onchange="window.atualizarLinhaDescontoForm('${prefixo}', ${i}, 'tipo', this.value)" style="width:100%; padding:6px;">
+                    <option value="reais"${tipo === 'reais' ? ' selected' : ''}>Abatimento (R$)</option>
+                    <option value="perc"${tipo === 'perc' ? ' selected' : ''}>Porcentagem (%)</option>
+                    <option value="produto"${tipo === 'produto' ? ' selected' : ''}>Produto (nome + valor)</option>
+                </select>
+            </div>
+            <div class="col" style="flex:1.7;">
+                <label>${tipo === 'produto' ? 'Produto' : 'Descrição'}</label>
+                <input type="text" id="${prefixo}DescNome${i}" value="${window._escHtml(d.descricao || '')}" placeholder="${phDesc}"${listAttr}
+                    oninput="window.atualizarLinhaDescontoForm('${prefixo}', ${i}, 'descricao', this.value)" autocomplete="off" style="width:100%;">
+            </div>
+            <div class="col" style="flex:0.7;">
+                <label>${labVal}</label>
+                <input type="number" id="${prefixo}DescValor${i}" step="${step}" min="0" value="${valAttr}"
+                    oninput="window.atualizarLinhaDescontoForm('${prefixo}', ${i}, 'valor', this.value)" style="width:100%;">
+            </div>
+            <div class="col" style="flex:0.32;">
+                ${lista.length > 1 ? `<button type="button" class="btn-danger" style="width:100%; height:35px; padding:2px;" onclick="window.removerLinhaDescontoForm('${prefixo}', ${i})" title="Remover desconto">X</button>` : '<div style="height:35px;"></div>'}
+            </div>
+        </div>`;
+    });
+    wrap.innerHTML = html;
+    if (focusId) {
+        const el = document.getElementById(focusId);
+        if (el) {
+            el.focus();
+            try {
+                const len = String(el.value || '').length;
+                el.setSelectionRange(len, len);
+            } catch (e) {}
+        }
+    }
+};
+
+window.atualizarLinhaDescontoForm = function(prefixo, idx, campo, valor) {
+    const key = window._keyDescontosForm(prefixo);
+    if (!window[key]) window[key] = [window.descontoLinhaVazia()];
+    if (!window[key][idx]) window[key][idx] = window.descontoLinhaVazia();
+    window[key][idx][campo] = valor;
+    const lista = window[key];
+    const precisaNova = (function() {
+        const ultima = lista[lista.length - 1];
+        return ultima && ((parseFloat(ultima.valor) || 0) > 0 || String(ultima.descricao || '').trim());
+    })();
+    if (campo === 'tipo' || precisaNova) {
+        const focusId = campo === 'tipo'
+            ? (prefixo + 'DescTipo' + idx)
+            : (campo === 'descricao' ? (prefixo + 'DescNome' + idx) : (prefixo + 'DescValor' + idx));
+        window.renderFormDescontos(prefixo, focusId);
+    }
+    if (prefixo === 'venda' && window.calcularTotalComDesconto) window.calcularTotalComDesconto();
+    if (prefixo === 'os' && window.atualizarCarrinhoOS) window.atualizarCarrinhoOS();
+};
+
+window.removerLinhaDescontoForm = function(prefixo, idx) {
+    const key = window._keyDescontosForm(prefixo);
+    if (!window[key]) return;
+    window[key].splice(idx, 1);
+    if (window[key].length === 0) window[key] = [window.descontoLinhaVazia()];
+    window.renderFormDescontos(prefixo);
+    if (prefixo === 'venda' && window.calcularTotalComDesconto) window.calcularTotalComDesconto();
+    if (prefixo === 'os' && window.atualizarCarrinhoOS) window.atualizarCarrinhoOS();
+};
+
+window.coletarDescontosDoForm = function(prefixo) {
+    return window.normalizarListaDescontos(window[window._keyDescontosForm(prefixo)]);
+};
+
+window.preencherFormDescontos = function(prefixo, lista) {
+    const arr = window.normalizarListaDescontos(lista).map(function(d) {
+        return { tipo: d.tipo, descricao: d.descricao, valor: d.valor };
+    });
+    window[window._keyDescontosForm(prefixo)] = arr.length ? arr.concat([window.descontoLinhaVazia()]) : [window.descontoLinhaVazia()];
+    window.renderFormDescontos(prefixo);
+};
+
+window.limparFormDescontos = function(prefixo) {
+    window[window._keyDescontosForm(prefixo)] = [window.descontoLinhaVazia()];
+    window.renderFormDescontos(prefixo);
+};
+
+if (document.getElementById('vendaListaDescontos')) window.renderFormDescontos('venda');
+if (document.getElementById('osListaDescontos')) window.renderFormDescontos('os');
+
 window.atualizarRotuloQtdCampo = function(labelId, unidade) {
     const lab = document.getElementById(labelId);
     if (!lab) return;
@@ -954,6 +1185,10 @@ setTimeout(() => {
         campoOS.addEventListener('input', function() {
             window.filtrarDatalistProdutosDinamicamente(this.value, 'listaProdutosEstoqueOS');
         });
+    }
+    if (window.renderFormDescontos) {
+        window.renderFormDescontos('venda');
+        window.renderFormDescontos('os');
     }
 }, 1000); // Aguarda o sistema carregar antes de conectar
 
