@@ -548,22 +548,22 @@
         <h2>Carrinho de Compras</h2>
         <div id="listaCarrinho" style="font-size: 13px;">Nenhum item adicionado no momento.</div>
         
-        <div class="bloco-lancamento" style="margin-top: 15px; background-color: #1a252f;">
-            <div style="font-size: 13px; font-weight: 800; color: #f1c40f; letter-spacing: 0.5px; margin-bottom: 6px;">DESCONTO / ABATIMENTO</div>
-            <p style="font-size: 11px; color: #bdc3c7; margin: 0 0 10px 0;">Preencha uma linha e outra aparece. Informe se o desconto é em R$, em % ou em um produto (nome + valor).</p>
+        <div class="bloco-lancamento" style="margin-top: 15px; background-color: #f7f4ea; border: 2px solid #c4a035;">
+            <div style="font-size: 14px; font-weight: 800; color: #0d2a4a; letter-spacing: 0.5px; margin-bottom: 6px;">DESCONTO / ABATIMENTO</div>
+            <p style="font-size: 13px; color: #1a252f; font-weight: 600; margin: 0 0 10px 0; line-height: 1.45;">Preencha uma linha e outra aparece. Informe se o desconto é em R$, em % ou em um produto (nome + valor).</p>
             <div id="vendaListaDescontos"></div>
-            <div class="row" style="align-items: center; margin-top: 12px; border-top: 1px solid #7f8c8d; padding-top: 10px;">
+            <div class="row" style="align-items: center; margin-top: 12px; border-top: 1px solid #c4a035; padding-top: 10px;">
                 <div class="col" style="flex: 1;">
-                    <label style="color: #f1c40f;">Valor Recebido (R$)</label>
+                    <label style="color: #0d2a4a;">Valor Recebido (R$)</label>
                     <input type="number" id="vendaValorRecebido" step="0.01" placeholder="Dinheiro dado pelo cliente..." oninput="calcularTotalComDesconto()">
                 </div>
                 <div class="col" style="text-align: left;">
-                    <div style="font-size: 16px; color: #f1c40f; font-weight: bold;" id="vendaTrocoTxt">Troco: R$ 0,00</div>
+                    <div style="font-size: 16px; color: #0d2a4a; font-weight: bold;" id="vendaTrocoTxt">Troco: R$ 0,00</div>
                 </div>
                 <div class="col" style="text-align: right;">
-                    <div style="font-size: 12px; color: #bdc3c7;">Subtotal: <span id="vendaSubtotalTxt">R$ 0,00</span></div>
-                    <div style="font-size: 12px; color: #e67e22; display: none;" id="vendaDescontoTxt">Descontos: R$ 0,00</div>
-                    <div style="font-size: 22px; color: #2ecc71; font-weight: bold;" id="vendaTotalFinalTxt">TOTAL: R$ 0,00</div>
+                    <div style="font-size: 13px; color: #1a252f; font-weight: 600;">Subtotal: <span id="vendaSubtotalTxt">R$ 0,00</span></div>
+                    <div style="font-size: 13px; color: #a94442; font-weight: 700; display: none;" id="vendaDescontoTxt">Descontos: R$ 0,00</div>
+                    <div style="font-size: 22px; color: #1e7e34; font-weight: bold;" id="vendaTotalFinalTxt">TOTAL: R$ 0,00</div>
                 </div>
             </div>
         </div>
@@ -710,13 +710,13 @@
         <div style="background-color: #1a252f; padding: 12px; border-radius: 6px; margin-top: 15px;">
             <h4 style="margin-top: 0; color: #ffffff; font-size: 14px;">Lista do Carrinho da OS</h4>
             <div id="listaCarrinhoOS" style="margin-bottom: 10px; font-size: 13px;">Nenhum material/serviço lançado.</div>
-            <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #7f8c8d;">
-                <div style="font-size: 13px; font-weight: 800; color: #f1c40f; letter-spacing: 0.5px; margin-bottom: 6px;">DESCONTO / ABATIMENTO</div>
-                <p style="font-size: 11px; color: #bdc3c7; margin: 0 0 10px 0;">Preencha uma linha e outra aparece. R$, % ou produto (nome + valor).</p>
+            <div style="margin-top: 12px; padding: 12px; border-radius: 6px; background-color: #f7f4ea; border: 2px solid #c4a035;">
+                <div style="font-size: 14px; font-weight: 800; color: #0d2a4a; letter-spacing: 0.5px; margin-bottom: 6px;">DESCONTO / ABATIMENTO</div>
+                <p style="font-size: 13px; color: #1a252f; font-weight: 600; margin: 0 0 10px 0; line-height: 1.45;">Preencha uma linha e outra aparece. Informe se o desconto é em R$, em % ou em um produto (nome + valor).</p>
                 <div id="osListaDescontos"></div>
             </div>
-            <div style="text-align: right; margin-top: 8px; font-size: 12px; color: #bdc3c7;" id="osSubtotalTxt">Subtotal: R$ 0,00</div>
-            <div style="text-align: right; font-size: 12px; color: #e67e22; display: none;" id="osDescontoTxt">Descontos: R$ 0,00</div>
+            <div style="text-align: right; margin-top: 8px; font-size: 13px; color: #ecf0f1; font-weight: 600;" id="osSubtotalTxt">Subtotal: R$ 0,00</div>
+            <div style="text-align: right; font-size: 13px; color: #f5c542; font-weight: 700; display: none;" id="osDescontoTxt">Descontos: R$ 0,00</div>
             <div class="cart-total" id="osTotalGeral" style="border-top: 1px solid #7f8c8d; padding-top: 10px; color: #2ecc71;">TOTAL OS: R$ 0,00</div>
         </div>
 

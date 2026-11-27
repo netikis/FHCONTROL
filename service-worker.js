@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fh-control-v2';
+const CACHE_NAME = 'fh-control-v3';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
