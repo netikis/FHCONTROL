@@ -227,10 +227,10 @@
                        .barra-topo { height: 7px; background: #0d2a4a; }
                        .barra-ouro { height: 3px; background: linear-gradient(90deg, #0d2a4a 0%, #c4a035 50%, #0d2a4a 100%); }
                        
-                       .logo-banner { background: #021024; line-height: 0; }
-                       .logo-img { width: 100%; max-height: 92px; object-fit: cover; object-position: center; display: block; }
                        .header { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px 12px 18px; gap: 12px; }
-                       .empresa-info { width: 62%; text-align: left; }
+                       .logo-container { width: 86px; height: 86px; flex: 0 0 86px; background: #021024; border-radius: 8px; overflow: hidden; }
+                       .logo-img { width: 86px; height: 86px; object-fit: cover; object-position: center; display: block; }
+                       .empresa-info { flex: 1; text-align: left; min-width: 0; }
                        .empresa-nome { font-size: 13px; font-weight: 800; color: #0d2a4a; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px; }
                        .empresa-detalhes { font-size: 9.5px; color: #5c6777; line-height: 1.45; }
                        .doc-info { width: 28%; text-align: right; }
@@ -308,9 +308,9 @@
                    ${paraCliente ? '<div class="pdf-marca-dagua">CÓPIA PARA CLIENTE — SOMENTE LEITURA</div>' : ''}
                    <div id="pdf-export-root" style="position: relative; z-index: 1;">
                    <div class="barra-topo"></div>
-                   <div class="logo-banner">${logoHeader}</div>
                    <div class="barra-ouro"></div>
                    <div class="header">
+                       <div class="logo-container">${logoHeader}</div>
                        <div class="empresa-info">
                            <div class="empresa-nome">${nomeEmpresaPdf}</div>
                            <div class="empresa-detalhes">${window.empresaGlobal.endereco || ''}</div>
@@ -422,7 +422,7 @@
     }
 
     const srcLogoCupom = (window.obterSrcLogoPdf && window.obterSrcLogoPdf()) || window.LOGO_FH_DATAURL || window.empresaGlobal.logo || '';
-    let logoCupom = srcLogoCupom ? `<div class="center"><img src="${srcLogoCupom}" style="width:100%; max-height: 86px; object-fit: cover; margin-bottom: 6px; background:#021024;"></div>` : '';
+    let logoCupom = srcLogoCupom ? `<div class="center"><img src="${srcLogoCupom}" style="width:86px; height:86px; object-fit:cover; object-position:center; margin:0 auto 8px auto; background:#021024; border-radius:8px; display:block;"></div>` : '';
     let contatoCupom = [];
     if(window.empresaGlobal.cnpj) contatoCupom.push(`CNPJ: ${window.empresaGlobal.cnpj}`);
     if(window.empresaGlobal.telefone) contatoCupom.push(`Tel: ${window.empresaGlobal.telefone}`);
