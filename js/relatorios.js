@@ -222,7 +222,7 @@ window._gerarRelatorioMensalPDF = function(filtro) {
             <div id="pdf-export-root">
             <div class="header">
                 <h2 style="margin:0;">${TITULOS[filtro] || TITULOS.geral}</h2>
-                <h3 style="margin:5px 0; color: #7f8c8d;">${window.empresaGlobal.nome} - Competência: ${mesAno}</h3>
+                <h3 style="margin:5px 0; color: #7f8c8d;">${(window.nomeEmpresaEfetivo && window.nomeEmpresaEfetivo()) || window.empresaGlobal.nome} - Competência: ${mesAno}</h3>
             </div>
             
             ${resumoHtml}
@@ -231,7 +231,7 @@ window._gerarRelatorioMensalPDF = function(filtro) {
 
             <div style="text-align: center; margin-top: 30px; font-size: 9px; color: #999;">
                 Este relatório contempla todas as entradas (Dinheiro, PIX, Cartões) e despesas lançadas no período.<br>
-                Documento gerado pelo sistema FH CONSTRUÇÕES CIVIS LTDA em ${new Date().toLocaleString()}.
+                Documento gerado pelo sistema FH Materiais Elétricos em ${new Date().toLocaleString()}.
             </div>
             </div>
             ${window._rodapeBotoesPdf('loja', (PREFIXO_ARQ[filtro] || 'Relatorio') + '-' + String(mesAno).replace(/\//g, '-'))}
@@ -291,7 +291,7 @@ window._exportarRelatorioMensalExcel = function(filtro) {
     let tabela = `
         <table border="1">
             <thead>
-                <tr><th colspan="8">${RELATORIO_TITULOS[filtro] || RELATORIO_TITULOS.geral} — ${window.empresaGlobal.nome} — Competência: ${mesAno}</th></tr>
+                <tr><th colspan="8">${RELATORIO_TITULOS[filtro] || RELATORIO_TITULOS.geral} — ${(window.nomeEmpresaEfetivo && window.nomeEmpresaEfetivo()) || window.empresaGlobal.nome} — Competência: ${mesAno}</th></tr>
                 <tr>
                     <th>Data</th><th>Doc</th><th>Tipo</th><th>Descrição</th>
                     <th>Forma Pgto</th><th>Canal</th><th>Natureza</th><th>Valor (R$)</th>

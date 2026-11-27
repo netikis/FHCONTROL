@@ -71,21 +71,21 @@ if (!Array.isArray(window.usuariosGlobais)) window.usuariosGlobais = [];
 
 
 /** Dados da empresa (Fase 16) — formulario Config. Escuta Firebase permanece no index. */
-if (!window.empresaGlobal) window.empresaGlobal = { nome: "Minha Empresa", cnpj: "", telefone: "", endereco: "", logo: "" };
+if (!window.empresaGlobal) window.empresaGlobal = { nome: "FH Materiais Elétricos", cnpj: "", telefone: "", endereco: "", logo: "" };
 
 window.aplicarDadosEmpresaNaTela = function(dados) {
-    if (!dados) return;
+    if (!dados) dados = window.empresaGlobal || {};
+    var nome = (window.nomeEmpresaEfetivo && window.nomeEmpresaEfetivo()) || dados.nome || 'FH Materiais Elétricos';
+    var logo = (window.obterSrcLogoPdf && window.obterSrcLogoPdf()) || dados.logo || 'icons/logo-fh.jpg';
     var el;
-    el = document.getElementById('empNome'); if (el) el.value = dados.nome || '';
+    el = document.getElementById('empNome'); if (el) el.value = nome;
     el = document.getElementById('empCnpj'); if (el) el.value = dados.cnpj || '';
     el = document.getElementById('empTelefone'); if (el) el.value = dados.telefone || '';
     el = document.getElementById('empEndereco'); if (el) el.value = dados.endereco || '';
-    if (dados.logo) {
-        el = document.getElementById('previewLogoEmpresa');
-        if (el) { el.src = dados.logo; el.style.display = 'block'; }
-        el = document.getElementById('logoSidebar'); if (el) el.src = dados.logo;
-        el = document.getElementById('logoLogin'); if (el) el.src = dados.logo;
-    }
+    el = document.getElementById('previewLogoEmpresa');
+    if (el) { el.src = logo; el.style.display = 'block'; }
+    el = document.getElementById('logoSidebar'); if (el) el.src = logo;
+    el = document.getElementById('logoLogin'); if (el) el.src = logo;
 };
 
 window.carregarLogoEmpresa = function(input) {
@@ -97,6 +97,8 @@ window.carregarLogoEmpresa = function(input) {
         window.empresaGlobal.logo = ev.target.result;
         var prev = document.getElementById('previewLogoEmpresa');
         if (prev) { prev.src = ev.target.result; prev.style.display = 'block'; }
+        var side = document.getElementById('logoSidebar'); if (side) side.src = ev.target.result;
+        var login = document.getElementById('logoLogin'); if (login) login.src = ev.target.result;
     };
     r.readAsDataURL(f[0]);
 };
@@ -108,9 +110,11 @@ window.salvarDadosEmpresa = function() {
         cnpj: document.getElementById('empCnpj').value,
         telefone: document.getElementById('empTelefone').value,
         endereco: document.getElementById('empEndereco').value,
-        logo: emp.logo || ''
+        logo: (emp.logo && !(window.logoEhMarcaAntiga && window.logoEhMarcaAntiga(emp.logo))) ? emp.logo : ''
     };
     window.meuSet(window.meuRef(window.meuBanco, 'empresa'), d)
         .then(function() { alert('Dados da Empresa salvos com sucesso!'); })
         .catch(function(e) { alert("Erro: " + e); });
 };
+
+if (window.aplicarDadosEmpresaNaTela) window.aplicarDadosEmpresaNaTela(window.empresaGlobal);

@@ -79,10 +79,10 @@
 </head>
 <body>
 
-<div id="telaLogin" class="overlay-fullscreen" style="background-color: #021024;">
-    <div style="width: 90%; max-width: 320px; text-align: center; background-color: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 40px 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">
+<div id="telaLogin" class="overlay-fullscreen tela-login-fh">
+    <div class="login-card">
         
-        <img id="logoLogin" src="https://www.image2url.com/r2/default/files/1777991879754-324ae06d-dd51-42bd-9f5b-f242d4babc74.jpeg" style="max-height: 70px; margin-bottom: 15px; border-radius: 8px; background: #fff; padding: 5px;">
+        <img id="logoLogin" src="icons/logo-fh.jpg" alt="FH Materiais Elétricos">
         
         <div id="botoesPerfil">
             <h2 style="border: none; margin: 0 0 5px 0; color: #ffffff; font-size: 24px; text-transform: none;">Quem é você?</h2>
@@ -246,7 +246,7 @@
 <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="document.getElementById('appSidebar').classList.remove('sidebar-aberta');this.classList.remove('aberto');"></div>
 <div class="sidebar" id="appSidebar">
    <div class="sidebar-logo">
-        <img id="logoSidebar" src="https://www.image2url.com/r2/default/files/1777991879754-324ae06d-dd51-42bd-9f5b-f242d4babc74.jpeg" alt="Logo Empresa">
+        <img id="logoSidebar" src="icons/logo-fh.jpg" alt="FH Materiais Elétricos">
     </div>
    <button class="menu-btn active" id="btnGrupoClientes" onclick="toggleGrupoMenu('submenuClientes', this)">👥 Clientes</button>
    <div id="submenuClientes" class="submenu-lateral" style="display: none;">
@@ -293,6 +293,7 @@
 </div>
 
 <div class="main-content" id="appMainContent">
+   <div class="marca-dagua-sistema" aria-hidden="true"></div>
 
    <div id="tabCadastroCliente" class="tab-content active">
        
@@ -1077,7 +1078,7 @@
            <form id="formEmpresa" onsubmit="event.preventDefault(); window.salvarDadosEmpresa();">
                <div class="bloco-lancamento">
                    <div class="row form-group">
-                       <div class="col" style="flex: 2;"><label>Nome da Empresa (Razão ou Fantasia)</label><input type="text" id="empNome" placeholder="Ex: FH Construções e Reformas" required></div>
+                       <div class="col" style="flex: 2;"><label>Nome da Empresa (Razão ou Fantasia)</label><input type="text" id="empNome" placeholder="Ex: FH Materiais Elétricos" required></div>
                        <div class="col" style="flex: 1;"><label>CNPJ</label><input type="text" id="empCnpj" placeholder="00.000.000/0000-00"></div>
                    </div>
                    <div class="row form-group">
@@ -1350,7 +1351,7 @@ window.excluirTodosProdutos = async function() {
    window.caixaGlobal = caixaGlobal;
    window.clientesGlobais = clientesGlobais;
    window.produtosGlobais = produtosGlobais;
-   let empresaGlobal = { nome: "Minha Empresa", cnpj: "", telefone: "", endereco: "", logo: "" };
+   let empresaGlobal = { nome: "FH Materiais Elétricos", cnpj: "", telefone: "", endereco: "", logo: "" };
    window.empresaGlobal = empresaGlobal; 
    
    let carrinhoVenda = []; 

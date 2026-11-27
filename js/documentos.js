@@ -190,7 +190,7 @@
 
            // Tratamento do Cabeçalho
            const srcLogo = (window.obterSrcLogoPdf && window.obterSrcLogoPdf()) || window.LOGO_FH_DATAURL || '';
-           let logoHeader = srcLogo ? `<img src="${srcLogo}" class="logo-img" alt="FH Construções">` : '';
+           let logoHeader = srcLogo ? `<img src="${srcLogo}" class="logo-img" alt="FH Materiais Elétricos">` : '';
            let cnpjeTel = [];
            if(window.empresaGlobal.cnpj) cnpjeTel.push(`CNPJ: ${window.empresaGlobal.cnpj}`);
            if(window.empresaGlobal.telefone) cnpjeTel.push(`Contato: ${window.empresaGlobal.telefone}`);
@@ -202,7 +202,7 @@
                if (t.indexOf('ORDEM') >= 0) return 'ORDEM DE SERVIÇO';
                return doc.tipo || 'DOCUMENTO';
            })();
-           const nomeEmpresaPdf = (window.empresaGlobal && window.empresaGlobal.nome) || 'FH CONSTRUÇÕES';
+           const nomeEmpresaPdf = (window.nomeEmpresaEfetivo && window.nomeEmpresaEfetivo()) || (window.empresaGlobal && window.empresaGlobal.nome) || 'FH Materiais Elétricos';
 
            const htmlPDF = `
                <html>
@@ -227,10 +227,10 @@
                        .barra-topo { height: 7px; background: #0d2a4a; }
                        .barra-ouro { height: 3px; background: linear-gradient(90deg, #0d2a4a 0%, #c4a035 50%, #0d2a4a 100%); }
                        
-                       .header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 12px 18px; gap: 12px; }
-                       .logo-container { width: 34%; text-align: left; }
-                       .logo-img { max-height: 78px; max-width: 100%; object-fit: contain; display: block; }
-                       .empresa-info { width: 38%; text-align: left; }
+                       .logo-banner { background: #021024; line-height: 0; }
+                       .logo-img { width: 100%; max-height: 92px; object-fit: cover; object-position: center; display: block; }
+                       .header { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px 12px 18px; gap: 12px; }
+                       .empresa-info { width: 62%; text-align: left; }
                        .empresa-nome { font-size: 13px; font-weight: 800; color: #0d2a4a; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px; }
                        .empresa-detalhes { font-size: 9.5px; color: #5c6777; line-height: 1.45; }
                        .doc-info { width: 28%; text-align: right; }
@@ -308,9 +308,9 @@
                    ${paraCliente ? '<div class="pdf-marca-dagua">CÓPIA PARA CLIENTE — SOMENTE LEITURA</div>' : ''}
                    <div id="pdf-export-root" style="position: relative; z-index: 1;">
                    <div class="barra-topo"></div>
+                   <div class="logo-banner">${logoHeader}</div>
                    <div class="barra-ouro"></div>
                    <div class="header">
-                       <div class="logo-container">${logoHeader}</div>
                        <div class="empresa-info">
                            <div class="empresa-nome">${nomeEmpresaPdf}</div>
                            <div class="empresa-detalhes">${window.empresaGlobal.endereco || ''}</div>
@@ -422,7 +422,7 @@
     }
 
     const srcLogoCupom = (window.obterSrcLogoPdf && window.obterSrcLogoPdf()) || window.LOGO_FH_DATAURL || window.empresaGlobal.logo || '';
-    let logoCupom = srcLogoCupom ? `<div class="center"><img src="${srcLogoCupom}" style="max-height: 70px; margin-bottom: 6px;"></div>` : '';
+    let logoCupom = srcLogoCupom ? `<div class="center"><img src="${srcLogoCupom}" style="width:100%; max-height: 86px; object-fit: cover; margin-bottom: 6px; background:#021024;"></div>` : '';
     let contatoCupom = [];
     if(window.empresaGlobal.cnpj) contatoCupom.push(`CNPJ: ${window.empresaGlobal.cnpj}`);
     if(window.empresaGlobal.telefone) contatoCupom.push(`Tel: ${window.empresaGlobal.telefone}`);
@@ -448,7 +448,7 @@
         </head>
         <body>
             ${logoCupom}
-            <div class="center bold" style="font-size: 14px; text-transform: uppercase;">${window.empresaGlobal.nome}</div>
+            <div class="center bold" style="font-size: 14px; text-transform: uppercase;">${(window.nomeEmpresaEfetivo && window.nomeEmpresaEfetivo()) || window.empresaGlobal.nome}</div>
             ${cTxt}
             ${endCupom}
             <div class="line"></div>
@@ -551,6 +551,6 @@
                msg += `✅ Documento confirmado com assinatura digital do cliente.\n\n`; 
            }
 
-           msg += `Agradecemos a preferência! *${window.empresaGlobal.nome}*`;
+           msg += `Agradecemos a preferência! *${(window.nomeEmpresaEfetivo && window.nomeEmpresaEfetivo()) || window.empresaGlobal.nome}*`;
            window.open(`https://api.whatsapp.com/send?phone=${tel}&text=${encodeURIComponent(msg)}`, '_blank');
        }

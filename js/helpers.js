@@ -909,8 +909,23 @@ window.iniciarImportacao = async function(inputElement) {
 };
 
 // PDF: modo loja = imprimir na loja | modo cliente = arquivo protegido para enviar (ver/imprimir, sem editar).
+window.NOME_EMPRESA_PADRAO = 'FH Materiais Elétricos';
+
+window.logoEhMarcaAntiga = function (src) {
+    var s = String(src || '');
+    if (!s) return true;
+    return s.indexOf('image2url.com') >= 0 || s.indexOf('1777991879754') >= 0;
+};
+
+window.nomeEmpresaEfetivo = function () {
+    var n = String((window.empresaGlobal && window.empresaGlobal.nome) || '').trim();
+    if (!n || n === 'Minha Empresa' || /constru/i.test(n)) return window.NOME_EMPRESA_PADRAO;
+    return n;
+};
+
 window.obterSrcLogoPdf = function () {
-    if (window.empresaGlobal && window.empresaGlobal.logo) return window.empresaGlobal.logo;
+    var empLogo = window.empresaGlobal && window.empresaGlobal.logo;
+    if (empLogo && !window.logoEhMarcaAntiga(empLogo)) return empLogo;
     if (window.LOGO_FH_DATAURL) return window.LOGO_FH_DATAURL;
     try {
         var href = (window.location.href || '').split('#')[0].split('?')[0];
