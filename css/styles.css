@@ -1024,20 +1024,15 @@
        }
 
        .marca-dagua-sistema {
-           position: sticky;
+           position: fixed;
            top: 0;
-           height: 0;
+           right: 0;
+           bottom: 0;
+           left: 220px;
+           z-index: 4;
            pointer-events: none;
-           z-index: 0;
-       }
-       .marca-dagua-sistema::after {
-           content: "";
-           display: block;
-           width: min(86%, 980px);
-           margin: 10vh auto 0;
-           padding-top: 48%;
-           background: url('../icons/logo-fh.jpg') center / contain no-repeat;
-           opacity: 0.12;
+           background: url('../icons/logo-fh.jpg') center / min(680px, 62%) auto no-repeat;
+           opacity: 0.18;
        }
        .main-content > .tab-content {
            position: relative;
@@ -2157,6 +2152,7 @@
     .sidebar { width: 180px; padding: 10px; }
     .menu-btn { font-size: 12px; padding: 8px; }
     .main-content { padding: 12px; }
+    .marca-dagua-sistema { left: 180px; }
 }
 
 /* ==============================================
@@ -2205,6 +2201,11 @@
         overflow-y: auto;
         width: 100%;
         box-sizing: border-box;
+    }
+    .marca-dagua-sistema {
+        left: 0;
+        background-size: min(92%, 420px) auto;
+        opacity: 0.14;
     }
 
     .row { flex-direction: column; gap: 10px; }
