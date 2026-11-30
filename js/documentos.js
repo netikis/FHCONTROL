@@ -319,7 +319,7 @@
                        <div class="doc-info">
                            <div class="doc-tipo">${tipoExibir}</div>
                            <div class="doc-numero">Nº ${doc.os || 'S/N'}</div>
-                           <div class="doc-emissao">Emitido em ${doc.dataStr.split(' ')[0]}</div>
+                           <div class="doc-emissao">Emitido em ${doc.dataStr ? String(doc.dataStr).split(' ')[0] : '-'}</div>
                        </div>
                    </div>
 

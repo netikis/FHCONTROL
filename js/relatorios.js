@@ -239,8 +239,11 @@ window._gerarRelatorioMensalPDF = function(filtro) {
         </html>
     `;
     let j = window.open('', '', 'width=900,height=750');
+    if (!j) return alert('O navegador bloqueou a janela do PDF. Permita pop-ups para este site.');
     j.document.write(htmlPDF);
     j.document.close();
+    const nomeRel = (PREFIXO_ARQ[filtro] || 'Relatorio') + '-' + String(mesAno).replace(/\//g, '-');
+    if (window._vincularDownloadPdfCliente) window._vincularDownloadPdfCliente(j, nomeRel);
 };
 
 // Exporta o mesmo relatório (conforme o filtro) para um arquivo Excel (.xls)

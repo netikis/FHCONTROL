@@ -1009,21 +1009,22 @@ window._nomeArquivoPdfSeguro = function (nome) {
     return s + '.pdf';
 };
 
-window._rodapeBotoesPdf = function (modo, nomeArquivo) {
-    const arq = window._nomeArquivoPdfSeguro(nomeArquivo).replace(/'/g, '');
-    if (modo === 'cliente') {
-        return `
-        <div class="pdf-toolbar pdf-toolbar-cliente no-export-pdf">
-            <span class="pdf-toolbar-msg">Antes de baixar, escolha o nome do arquivo (Pedido/Orçamento + cliente).</span>
-            <button type="button" class="btn-pdf-imprimir" onclick="window.print()">🖨️ Imprimir</button>
-            <button type="button" id="btnBaixarPdfCliente" class="btn-pdf-protegido" onclick="window.__baixarPdfCliente && window.__baixarPdfCliente()">🔒 Baixar PDF para cliente</button>
-        </div>`;
-    }
+window._rodapeBotoesPdf = function (modo) {
+    const msg = modo === 'cliente'
+        ? 'Clique em Baixar PDF. Abre a janela Salvar como do Windows.'
+        : 'Clique em Baixar PDF para abrir a janela Salvar como.';
+    const rotulo = modo === 'cliente' ? '🔒 Baixar PDF para cliente' : '💾 Baixar PDF';
     return `
-        <div class="pdf-toolbar pdf-toolbar-loja no-export-pdf">
-            <span class="pdf-toolbar-msg">Imprima o papel ou baixe o PDF com o nome do pedido/orçamento.</span>
+        <style>
+            .btn-pdf-protegido { background-color: #27ae60; color: #fff; border: none; padding: 10px 16px; font-size: 13px; font-weight: bold; border-radius: 6px; cursor: pointer; }
+            #linkPdfPronto { background-color: #1d4ed8; }
+        </style>
+        <div class="pdf-toolbar ${modo === 'cliente' ? 'pdf-toolbar-cliente' : 'pdf-toolbar-loja'} no-export-pdf">
+            <span class="pdf-toolbar-msg">${msg}</span>
+            <input type="text" id="nomeArquivoPdf" class="pdf-nome-arquivo" style="background:#fff;color:#1a2332;border:none;border-radius:6px;padding:8px 10px;font-size:13px;min-width:180px;max-width:280px;" placeholder="Nome do arquivo">
             <button type="button" class="btn-pdf-imprimir" onclick="window.print()">🖨️ Imprimir</button>
-            <button type="button" id="btnBaixarPdfCliente" class="btn-pdf-protegido" onclick="window.__baixarPdfCliente && window.__baixarPdfCliente()">💾 Baixar PDF</button>
+            <button type="button" id="btnBaixarPdfCliente" class="btn-pdf-protegido" onclick="if(window.__baixarPdfCliente){window.__baixarPdfCliente()}else{alert('Recarregue o sistema (Ctrl+F5) e abra o PDF de novo.')}">${rotulo}</button>
+            <a id="linkPdfPronto" class="btn-pdf-protegido" style="display:none;text-decoration:none;color:#fff;" download>⬇️ Salvar arquivo</a>
         </div>`;
 };
 
@@ -1070,78 +1071,179 @@ window._pdfAdicionarCanvas = function (pdf, canvas) {
     }
 };
 
-window.gerarPdfProtegidoDaJanela = async function (janela, nomeArquivo) {
-    if (!janela || janela.closed) return alert('A janela de visualização foi fechada.');
-    const libsOk = await (window._garantirLibsPdf ? window._garantirLibsPdf() : Promise.resolve(false));
-    const JsPDF = window._obterJsPDF ? window._obterJsPDF() : null;
-    if (!libsOk || !window.html2canvas || !JsPDF) {
-        return alert(
-            'Bibliotecas de PDF não carregaram.\n\n' +
-            '• Pressione Ctrl+F5 na tela principal\n' +
-            '• Verifique conexão com a internet\n' +
-            '• Ou coloque na pasta lib (ao lado deste arquivo):\n' +
-            '  html2canvas.min.js e jspdf.umd.min.js\n' +
-            '  (baixe em cdnjs.cloudflare.com)'
-        );
+window._fecharVisorPdf = function (janela) {
+    const visor = janela && janela.__visorPdf;
+    if (visor && !visor.closed) {
+        try { visor.close(); } catch (e) { /* ignore */ }
     }
-    const alvo = janela.document.getElementById('pdf-export-root');
-    if (!alvo) return alert('Conteúdo do PDF não encontrado na janela.');
+    if (janela) janela.__visorPdf = null;
+};
+
+window._blobPdfDoCanvas = function (JsPDF, canvas) {
+    const montar = function (pdf) {
+        window._pdfAdicionarCanvas(pdf, canvas);
+        const blob = pdf.output('blob');
+        if (!blob || blob.size < 400) throw new Error('PDF vazio');
+        return blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
+    };
+    try {
+        return montar(window._criarPdfJsComProtecao(JsPDF));
+    } catch (e1) {
+        return montar(new JsPDF({ orientation: 'p', unit: 'mm', format: 'a4' }));
+    }
+};
+
+window._gravarPdfEscolhido = async function (blob, nomeArquivo, janela) {
+    const handle = janela && janela.__arquivoHandlePdf;
+    if (!handle) return false;
+    janela.__arquivoHandlePdf = null;
+    const writable = await handle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    alert('PDF salvo:\n' + window._nomeArquivoPdfSeguro(nomeArquivo));
+    return true;
+};
+
+window._entregarArquivoPdf = function (blob, nomeArquivo, visor, janelaOrigem) {
+    const nome = window._nomeArquivoPdfSeguro(nomeArquivo);
+    if (window.__urlPdfAnterior) {
+        try { URL.revokeObjectURL(window.__urlPdfAnterior); } catch (e) { /* ignore */ }
+    }
+    const url = URL.createObjectURL(blob);
+    window.__urlPdfAnterior = url;
+    let abriu = false;
+    if (visor && !visor.closed) {
+        try {
+            visor.location.href = url;
+            visor.focus();
+            abriu = true;
+        } catch (e) {
+            try {
+                const titulo = nome.replace(/[<>&"]/g, '');
+                visor.document.open();
+                visor.document.write(
+                    '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + titulo + '</title></head>' +
+                    '<body style="margin:0;background:#525659;">' +
+                    '<iframe src="' + url + '" title="PDF" style="border:0;width:100%;height:100vh;display:block;"></iframe>' +
+                    '</body></html>'
+                );
+                visor.document.close();
+                visor.focus();
+                abriu = true;
+            } catch (e2) { /* ignore */ }
+        }
+    }
+    const linkJanela = janelaOrigem && !janelaOrigem.closed && janelaOrigem.document
+        ? janelaOrigem.document.getElementById('linkPdfPronto')
+        : null;
+    if (linkJanela) {
+        linkJanela.href = url;
+        linkJanela.download = nome;
+        linkJanela.textContent = '⬇️ Salvar ' + nome;
+        linkJanela.style.display = 'inline-block';
+    }
+    try {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = nome;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+    } catch (e) { /* o link da janela continua disponível */ }
+    if (!abriu && !linkJanela) {
+        const w = window.open(url, '_blank');
+        if (!w) alert('O PDF foi gerado, mas o navegador bloqueou a abertura. Permita pop-ups deste site e clique em Baixar PDF de novo.');
+    }
+};
+
+window.gerarPdfProtegidoDaJanela = async function (janela, nomeArquivo) {
+    if (!janela || janela.closed) {
+        window._fecharVisorPdf(janela);
+        return alert('A janela de visualização foi fechada.');
+    }
+    janela.__pdfGerando = true;
     const toolbar = janela.document.querySelector('.pdf-toolbar');
     const btn = janela.document.getElementById('btnBaixarPdfCliente');
     const txtBtn = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = 'Gerando PDF...'; }
     if (toolbar) toolbar.style.visibility = 'hidden';
-    const escalaCaptura = Math.min(3, Math.max(2, Math.round((window.devicePixelRatio || 1) * 2)));
-    const optsCanvas = function (omitirImagensExternas) {
-        return {
-            scale: escalaCaptura,
-            useCORS: !omitirImagensExternas,
-            allowTaint: omitirImagensExternas,
-            logging: false,
-            backgroundColor: '#ffffff',
-            imageTimeout: 15000,
-            ignoreElements: omitirImagensExternas
-                ? function (el) {
-                    return el.tagName === 'IMG' && el.src && /^https?:/i.test(el.src);
-                }
-                : undefined,
-            onclone: function (docClone) {
-                const root = docClone.getElementById('pdf-export-root');
-                if (!root) return;
-                root.style.width = '718px';
-                root.style.maxWidth = '718px';
-                root.style.margin = '0';
-                root.style.boxSizing = 'border-box';
-                root.querySelectorAll('img').forEach(function (img) {
-                    try {
-                        if (!img.complete || img.naturalWidth === 0) img.style.display = 'none';
-                    } catch (ignore) {
-                        img.style.display = 'none';
-                    }
-                });
-            }
-        };
-    };
     try {
-        let canvas;
-        try {
-            canvas = await window.html2canvas(alvo, optsCanvas(false));
-        } catch (errCanvas) {
-            canvas = await window.html2canvas(alvo, optsCanvas(true));
+        const libsOk = await (window._garantirLibsPdf ? window._garantirLibsPdf() : Promise.resolve(false));
+        const JsPDF = window._obterJsPDF ? window._obterJsPDF() : null;
+        if (!libsOk || !window.html2canvas || !JsPDF) {
+            window._fecharVisorPdf(janela);
+            return alert(
+                'Bibliotecas de PDF não carregaram.\n\n' +
+                '• Pressione Ctrl+F5 na tela principal\n' +
+                '• Verifique conexão com a internet\n' +
+                '• Ou coloque na pasta lib (ao lado deste arquivo):\n' +
+                '  html2canvas.min.js e jspdf.umd.min.js\n' +
+                '  (baixe em cdnjs.cloudflare.com)'
+            );
         }
+        const alvo = janela.document.getElementById('pdf-export-root');
+        if (!alvo) {
+            window._fecharVisorPdf(janela);
+            return alert('Conteúdo do PDF não encontrado na janela.');
+        }
+        const optsCanvas = function (escala, omitirImagensExternas) {
+            return {
+                scale: escala,
+                useCORS: !omitirImagensExternas,
+                allowTaint: omitirImagensExternas,
+                logging: false,
+                backgroundColor: '#ffffff',
+                imageTimeout: 8000,
+                ignoreElements: omitirImagensExternas
+                    ? function (el) {
+                        return el.tagName === 'IMG' && el.src && /^https?:/i.test(el.src);
+                    }
+                    : undefined,
+                onclone: function (docClone) {
+                    const root = docClone.getElementById('pdf-export-root');
+                    if (!root) return;
+                    root.style.width = '718px';
+                    root.style.maxWidth = '718px';
+                    root.style.margin = '0';
+                    root.style.boxSizing = 'border-box';
+                    root.querySelectorAll('img').forEach(function (img) {
+                        try {
+                            if (!img.complete || img.naturalWidth === 0) img.style.display = 'none';
+                        } catch (ignore) {
+                            img.style.display = 'none';
+                        }
+                    });
+                }
+            };
+        };
         const arq = typeof nomeArquivo === 'string' && nomeArquivo.endsWith('.pdf')
             ? nomeArquivo
             : window._nomeArquivoPdfSeguro(nomeArquivo);
-        const pdf = window._criarPdfJsComProtecao(JsPDF);
-        window._pdfAdicionarCanvas(pdf, canvas);
-        pdf.save(arq);
-        alert('PDF salvo: ' + arq + '\n\nVerifique a pasta de Downloads do navegador. O cliente pode visualizar e imprimir; edição de texto fica bloqueada (documento em imagem).');
+        let blob = null;
+        let ultimoErro = null;
+        const tentativas = [{ escala: 2, semImg: false }, { escala: 1, semImg: false }, { escala: 1, semImg: true }];
+        for (let i = 0; i < tentativas.length && !blob; i++) {
+            try {
+                const canvas = await window.html2canvas(alvo, optsCanvas(tentativas[i].escala, tentativas[i].semImg));
+                blob = window._blobPdfDoCanvas(JsPDF, canvas);
+            } catch (errCanvas) {
+                ultimoErro = errCanvas;
+            }
+        }
+        if (!blob) throw ultimoErro || new Error('não foi possível gerar o PDF');
+        const gravou = await window._gravarPdfEscolhido(blob, arq, janela);
+        if (!gravou) window._entregarArquivoPdf(blob, arq, janela.__visorPdf, janela);
     } catch (e) {
+        window._fecharVisorPdf(janela);
         console.error('gerarPdfProtegidoDaJanela', e);
-        alert('Erro ao gerar PDF: ' + (e && e.message ? e.message : e) + '\n\nDica: se o logo não carregar, tente de novo ou use Imprimir > Salvar como PDF na versão loja.');
+        alert('Erro ao gerar PDF: ' + (e && e.message ? e.message : e) + '\n\nDica: se o logo não carregar, tente de novo ou use Imprimir > Salvar como PDF.');
     } finally {
-        if (toolbar) toolbar.style.visibility = '';
-        if (btn) { btn.disabled = false; btn.textContent = txtBtn || '🔒 Baixar PDF para cliente'; }
+        if (janela && !janela.closed) {
+            janela.__pdfGerando = false;
+            if (toolbar) toolbar.style.visibility = '';
+            if (btn) { btn.disabled = false; btn.textContent = txtBtn || '💾 Baixar PDF'; }
+        }
     }
 };
 
@@ -1150,17 +1252,46 @@ window._vincularDownloadPdfCliente = function (janela, nomeArquivo) {
     const arq = window._nomeArquivoPdfSeguro(nomeArquivo);
     const parentWin = window;
     janela.__arquivoPdfCliente = arq;
+    const input = janela.document.getElementById('nomeArquivoPdf');
+    if (input) input.value = arq.replace(/\.pdf$/i, '');
     janela.__baixarPdfCliente = function () {
+        if (janela.__pdfGerando) return;
         if (!parentWin.gerarPdfProtegidoDaJanela) {
             return alert('Recarregue o sistema principal (Ctrl+F5) e abra o PDF de novo.');
         }
-        const sugerido = String(janela.__arquivoPdfCliente || arq).replace(/\.pdf$/i, '');
-        const escolhido = parentWin.pedirNomeArquivoPdf
-            ? parentWin.pedirNomeArquivoPdf(sugerido)
-            : window.prompt('Nome do arquivo PDF:', sugerido);
-        if (escolhido === null) return;
-        const finalNome = parentWin._nomeArquivoPdfSeguro ? parentWin._nomeArquivoPdfSeguro(escolhido) : escolhido;
+        const campo = janela.document.getElementById('nomeArquivoPdf');
+        const digitado = campo && String(campo.value || '').trim();
+        const base = digitado || String(janela.__arquivoPdfCliente || arq).replace(/\.pdf$/i, '');
+        const finalNome = parentWin._nomeArquivoPdfSeguro ? parentWin._nomeArquivoPdfSeguro(base) : (base + '.pdf');
         janela.__arquivoPdfCliente = finalNome;
+        if (campo) campo.value = finalNome.replace(/\.pdf$/i, '');
+        const abrirVisor = function () {
+            let visor = null;
+            try { visor = janela.open('', 'fhcontrolpdf'); } catch (e) { visor = null; }
+            if (visor) {
+                try {
+                    visor.document.open();
+                    visor.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Gerando PDF</title></head><body style="font-family:Segoe UI,Arial,sans-serif;padding:28px;color:#1a2332;"><p style="font-size:18px;font-weight:700;">Gerando PDF...</p><p style="color:#5c6777;">A nota vai abrir nesta aba para você baixar.</p></body></html>');
+                    visor.document.close();
+                } catch (e2) { /* segue e tenta o download direto */ }
+            }
+            janela.__visorPdf = visor;
+        };
+        const pedirArquivo = janela.showSaveFilePicker;
+        if (typeof pedirArquivo === 'function') {
+            return pedirArquivo.call(janela, {
+                suggestedName: finalNome,
+                types: [{ description: 'Arquivo PDF', accept: { 'application/pdf': ['.pdf'] } }]
+            }).then(function (handle) {
+                janela.__arquivoHandlePdf = handle;
+                return parentWin.gerarPdfProtegidoDaJanela(janela, finalNome);
+            }).catch(function (e) {
+                if (e && e.name === 'AbortError') return;
+                abrirVisor();
+                return parentWin.gerarPdfProtegidoDaJanela(janela, finalNome);
+            });
+        }
+        abrirVisor();
         return parentWin.gerarPdfProtegidoDaJanela(janela, finalNome);
     };
 };
