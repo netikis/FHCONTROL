@@ -2,6 +2,10 @@
         /* =========================================
           ESTILOS GERAIS E PALETA DE CORES
           ========================================= */
+       :root {
+           --largura-menu: 252px;
+       }
+
        body { 
            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
            background-color: #34495e; 
@@ -16,7 +20,9 @@
        
        /* --- Barra Lateral (Menu) --- */
        .sidebar { 
-           width: 220px; 
+           width: var(--largura-menu);
+           flex: 0 0 var(--largura-menu);
+           box-sizing: border-box;
            background-color: #1a252f; 
            padding: 15px; 
            display: flex; 
@@ -122,8 +128,10 @@
 
        /* --- Área Principal --- */
        .main-content { 
-           flex: 1; 
-           padding: 15px; 
+           flex: 1;
+           min-width: 0;
+           box-sizing: border-box;
+           padding: 16px 16px 16px 28px; 
            overflow-y: auto; 
        }
        
@@ -1028,7 +1036,7 @@
            top: 0;
            right: 0;
            bottom: 0;
-           left: 220px;
+           left: var(--largura-menu);
            z-index: 0;
            pointer-events: none;
            background-color: #021024;
@@ -2153,10 +2161,10 @@
    max-width: 1024px
    ============================================== */
 @media (max-width: 1024px) {
-    .sidebar { width: 180px; padding: 10px; }
+    :root { --largura-menu: 202px; }
+    .sidebar { padding: 10px; }
     .menu-btn { font-size: 12px; padding: 8px; }
-    .main-content { padding: 12px; }
-    .marca-dagua-sistema { left: 180px; }
+    .main-content { padding: 12px 12px 12px 22px; }
 }
 
 /* ==============================================
