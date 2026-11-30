@@ -252,6 +252,7 @@ window.renderFormDescontos = function(prefixo, focusId) {
     const ultimaCheia = ultima && ((parseFloat(ultima.valor) || 0) > 0 || String(ultima.descricao || '').trim());
     if (ultimaCheia) lista.push(window.descontoLinhaVazia());
     const listDatalist = prefixo === 'os' ? 'listaProdutosEstoqueOS' : 'listaProdutosEstoqueVenda';
+    const geracao = window._descFormGeracao || 1;
     let html = '';
     lista.forEach(function(d, i) {
         const tipo = window._tipoDescontoNorm(d.tipo);
@@ -262,10 +263,11 @@ window.renderFormDescontos = function(prefixo, focusId) {
         const step = tipo === 'perc' ? '0.1' : '0.01';
         const valAttr = (d.valor === '' || d.valor == null) ? '' : d.valor;
         const listAttr = tipo === 'produto' ? (' list="' + listDatalist + '"') : '';
+        const nomeCampo = 'fhdesc_' + prefixo + '_' + geracao + '_' + i;
         html += `<div class="row form-group" data-idx="${i}" style="align-items:flex-end; margin-bottom:6px;">
             <div class="col" style="flex:0.95;">
                 <label>Tipo</label>
-                <select id="${prefixo}DescTipo${i}" onchange="window.atualizarLinhaDescontoForm('${prefixo}', ${i}, 'tipo', this.value)" style="width:100%; padding:6px;">
+                <select id="${prefixo}DescTipo${i}" name="${nomeCampo}_tipo" autocomplete="off" onchange="window.atualizarLinhaDescontoForm('${prefixo}', ${i}, 'tipo', this.value)" style="width:100%; padding:6px;">
                     <option value="reais"${tipo === 'reais' ? ' selected' : ''}>Abatimento (R$)</option>
                     <option value="perc"${tipo === 'perc' ? ' selected' : ''}>Porcentagem (%)</option>
                     <option value="produto"${tipo === 'produto' ? ' selected' : ''}>Produto (nome + valor)</option>
@@ -273,13 +275,13 @@ window.renderFormDescontos = function(prefixo, focusId) {
             </div>
             <div class="col" style="flex:1.7;">
                 <label>${tipo === 'produto' ? 'Produto' : 'Descrição'}</label>
-                <input type="text" id="${prefixo}DescNome${i}" value="${window._escHtml(d.descricao || '')}" placeholder="${phDesc}"${listAttr}
+                <input type="text" id="${prefixo}DescNome${i}" name="${nomeCampo}_nome" value="${window._escHtml(d.descricao || '')}" placeholder="${phDesc}"${listAttr}
                     oninput="window.atualizarLinhaDescontoForm('${prefixo}', ${i}, 'descricao', this.value)" autocomplete="off" style="width:100%;">
             </div>
             <div class="col" style="flex:0.7;">
                 <label>${labVal}</label>
-                <input type="number" id="${prefixo}DescValor${i}" step="${step}" min="0" value="${valAttr}"
-                    oninput="window.atualizarLinhaDescontoForm('${prefixo}', ${i}, 'valor', this.value)" style="width:100%;">
+                <input type="number" id="${prefixo}DescValor${i}" name="${nomeCampo}_valor" step="${step}" min="0" value="${valAttr}"
+                    oninput="window.atualizarLinhaDescontoForm('${prefixo}', ${i}, 'valor', this.value)" autocomplete="off" style="width:100%;">
             </div>
             <div class="col" style="flex:0.32;">
                 ${lista.length > 1 ? `<button type="button" class="btn-danger" style="width:100%; height:35px; padding:2px;" onclick="window.removerLinhaDescontoForm('${prefixo}', ${i})" title="Remover desconto">X</button>` : '<div style="height:35px;"></div>'}
@@ -338,12 +340,52 @@ window.preencherFormDescontos = function(prefixo, lista) {
         return { tipo: d.tipo, descricao: d.descricao, valor: d.valor };
     });
     window[window._keyDescontosForm(prefixo)] = arr.length ? arr.concat([window.descontoLinhaVazia()]) : [window.descontoLinhaVazia()];
+    const numEl = document.getElementById(prefixo === 'os' ? 'osNumero' : 'vendaOS');
+    window['_descontoDocNum_' + prefixo] = numEl ? String(numEl.value || '') : '';
     window.renderFormDescontos(prefixo);
 };
 
 window.limparFormDescontos = function(prefixo) {
-    window[window._keyDescontosForm(prefixo)] = [window.descontoLinhaVazia()];
-    window.renderFormDescontos(prefixo);
+    if (window._limpandoDesconto) return;
+    window._limpandoDesconto = true;
+    try {
+        window._descFormGeracao = (window._descFormGeracao || 1) + 1;
+        window[window._keyDescontosForm(prefixo)] = [window.descontoLinhaVazia()];
+        const numEl = document.getElementById(prefixo === 'os' ? 'osNumero' : 'vendaOS');
+        window['_descontoDocNum_' + prefixo] = numEl ? String(numEl.value || '') : '';
+        window.renderFormDescontos(prefixo);
+        if (prefixo === 'venda') {
+            const rec = document.getElementById('vendaValorRecebido');
+            if (rec) rec.value = '';
+            const troco = document.getElementById('vendaTrocoTxt');
+            if (troco) troco.innerText = 'Troco: R$ 0,00';
+            const descTxt = document.getElementById('vendaDescontoTxt');
+            if (descTxt) { descTxt.innerText = 'Descontos: R$ 0,00'; descTxt.style.display = 'none'; }
+            if (window.calcularTotalComDesconto) window.calcularTotalComDesconto();
+        }
+        if (prefixo === 'os') {
+            const descTxt = document.getElementById('osDescontoTxt');
+            if (descTxt) { descTxt.innerText = 'Descontos: R$ 0,00'; descTxt.style.display = 'none'; }
+            if (window.atualizarCarrinhoOS) window.atualizarCarrinhoOS();
+        }
+    } finally {
+        window._limpandoDesconto = false;
+    }
+};
+
+window.sincronizarDescontosComDocumento = function(prefixo, numeroElId) {
+    const el = document.getElementById(numeroElId);
+    const num = el ? String(el.value || '') : '';
+    const key = '_descontoDocNum_' + prefixo;
+    if (window[key] == null || window[key] === '') {
+        window[key] = num;
+        return;
+    }
+    if (String(window[key]) === num) return;
+    window[key] = num;
+    const editando = !!(window.editandoDocId || (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('idNotaEditando')));
+    if (editando) return;
+    window.limparFormDescontos(prefixo);
 };
 
 if (document.getElementById('vendaListaDescontos')) window.renderFormDescontos('venda');
@@ -1139,6 +1181,8 @@ window._vincularDownloadPdfCliente = function (janela, nomeArquivo) {
            if(document.getElementById('vendaVencimento')) document.getElementById('vendaVencimento').valueAsDate = new Date(); 
            if(document.getElementById('vendaDataEmissao')) document.getElementById('vendaDataEmissao').valueAsDate = new Date();
            if(document.getElementById('osVencimento')) document.getElementById('osVencimento').valueAsDate = new Date();
+           if (inputId === 'vendaOS' && window.sincronizarDescontosComDocumento) window.sincronizarDescontosComDocumento('venda', 'vendaOS');
+           if (inputId === 'osNumero' && window.sincronizarDescontosComDocumento) window.sincronizarDescontosComDocumento('os', 'osNumero');
        }
 
     window.carregarSelectsGerais = function() {

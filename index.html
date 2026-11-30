@@ -2150,6 +2150,7 @@ window.addAoCarrinhoVenda_Estoque = function() {
        }
 
        window.calcularTotalComDesconto = function() {
+    if (window.sincronizarDescontosComDocumento) window.sincronizarDescontosComDocumento('venda', 'vendaOS');
     const subtotalTxt = document.getElementById('vendaSubtotalTxt').innerText.replace('R$ ', '');
     const subtotal = parseFloat(subtotalTxt) || 0;
     const descontos = window.coletarDescontosDoForm ? window.coletarDescontosDoForm('venda') : [];
@@ -2654,6 +2655,7 @@ window.sincronizarTotaisDoDia = async function() {
        window.removerDoCarrinhoOS = function(idx) { carrinhoOS.splice(idx, 1); window.atualizarCarrinhoOS(); }
 
        window.atualizarCarrinhoOS = function() {
+           if (window.sincronizarDescontosComDocumento) window.sincronizarDescontosComDocumento('os', 'osNumero');
            const div = document.getElementById('listaCarrinhoOS'); div.innerHTML = ''; let tItens = 0;
            if (carrinhoOS.length === 0) { div.innerHTML = 'Nenhum material/serviço lançado.'; } else {
                carrinhoOS.forEach((item, i) => { 
