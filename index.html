@@ -75,7 +75,7 @@
    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 
-   <link rel="stylesheet" href="css/styles.css?v=20261130e">
+   <link rel="stylesheet" href="css/styles.css?v=20261130f">
 </head>
 <body>
 
@@ -284,7 +284,14 @@
        <button class="submenu-btn" id="btnTabTerceiros" onclick="abrirAba('tabTerceiros', this); window.despInitTerceiros();">👷 Terceiros</button>
    </div>
    <button class="menu-btn" id="btnTabAssistente" onclick="abrirAba('tabAssistente', this)">💬 Assistente</button>
-   <button class="menu-btn" id="btnTabConfig" onclick="abrirAba('tabConfig', this)">⚙️ Config / Empresa</button>
+   <button class="menu-btn" id="btnTabConfig" onclick="toggleGrupoMenu('submenuConfig', this)">⚙️ Config / Empresa</button>
+   <div id="submenuConfig" class="submenu-lateral" style="display: none;">
+       <button class="submenu-btn" id="subBtnCfgBalcao" onclick="abrirConfigSub('acessos', this)">👤 Acessos do Balcão</button>
+       <button class="submenu-btn" id="subBtnCfgAdmin" onclick="abrirConfigSub('senha', this)">🔐 Senha Administrador</button>
+       <button class="submenu-btn" id="subBtnCfgEmpresa" onclick="abrirConfigSub('empresa', this)">🏢 Dados da Empresa</button>
+       <button class="submenu-btn" id="subBtnCfgAlertas" onclick="abrirConfigSub('alertas', this)">🔔 Alertas de Vencimento</button>
+       <button class="submenu-btn" id="subBtnCfgBackup" onclick="abrirConfigSub('backup', this)">💾 Backup do Sistema</button>
+   </div>
    
    <div class="user-info-sidebar" id="blocoUserLogado" style="display: none;">
        <span id="nomeUserLogado" style="color: #ffffff; font-weight:bold;">Admin</span><br>
@@ -1043,9 +1050,10 @@
             </div>
         </div>
         </div> </div> <div id="tabConfig" class="tab-content">
-       
+
+       <div id="subCfgAcessos" class="config-sub">
        <div class="container">
-           <h2 style="color: #3498db; border-bottom: 1px solid #3498db;">1. Acessos do Balcão (Vendedores)</h2>
+           <h2 style="color: #3498db; border-bottom: 1px solid #3498db;">Acessos do Balcão</h2>
            <p style="font-size: 12px; color: #bdc3c7; margin-top: 0;">Crie logins para seus funcionários. O nome cadastrado aqui sairá na impressão do cliente.</p>
            
            <form id="formFuncionario" onsubmit="event.preventDefault(); salvarFuncionario();" style="margin-bottom: 20px;">
@@ -1061,8 +1069,12 @@
                <thead><tr><th>Nome do Vendedor</th><th>Login Usado</th><th>Ação</th></tr></thead>
                <tbody id="tabelaFuncionarios"></tbody>
            </table>
+       </div>
+       </div>
 
-           <h2 style="color: #e67e22; border-bottom: 1px solid #e67e22; margin-top: 40px;">2. Senha do Administrador</h2>
+       <div id="subCfgSenha" class="config-sub" style="display: none;">
+       <div class="container">
+           <h2 style="color: #e67e22; border-bottom: 1px solid #e67e22;">Senha Administrador</h2>
            <p style="font-size: 12px; color: #bdc3c7; margin-top: 0;">Esta é a sua senha mestra. Não compartilhe com os funcionários do balcão.</p>
            
            <form id="formAdmin" onsubmit="event.preventDefault(); salvarSenhaAdmin();" style="margin-bottom: 20px;">
@@ -1071,8 +1083,12 @@
                    <div class="col" style="flex: 1;"><button type="submit" class="btn-primary" style="margin-top: 0; background-color: #e67e22;">💾 Salvar Senha Admin</button></div>
                </div>
            </form>
+       </div>
+       </div>
 
-           <h2 style="margin-top: 40px; color:#ffffff;">3. Dados da Minha Empresa</h2>
+       <div id="subCfgEmpresa" class="config-sub" style="display: none;">
+       <div class="container">
+           <h2 style="color:#ffffff;">Dados da Empresa</h2>
            <p style="font-size: 12px; color: #bdc3c7; margin-top: 0;">Esses dados sairão no cabeçalho dos seus PDFs e Cupons Fiscais/Recibos.</p>
            
            <form id="formEmpresa" onsubmit="event.preventDefault(); window.salvarDadosEmpresa();">
@@ -1094,18 +1110,22 @@
                </div>
            </form>
        </div>
+       </div>
 
+       <div id="subCfgAlertas" class="config-sub" style="display: none;">
        <div class="container">
-           <h2 style="color:#e74c3c; border-bottom: 1px solid #e74c3c; margin-top: 40px;">4. Alertas de Vencimento (Despesas)</h2>
+           <h2 style="color:#e74c3c; border-bottom: 1px solid #e74c3c;">Alertas de Vencimento</h2>
            <p style="font-size: 12px; color: #bdc3c7; margin-top: 0;">Painel flutuante no canto da tela quando houver boletos <b>vencidos</b>, <b>vencendo hoje</b> ou nos <b>próximos 3 dias</b> — igual ao Gestor 360.</p>
            <label style="display:flex; align-items:center; gap:10px; cursor:pointer; color:#ecf0f1; font-size:14px; margin: 12px 0 24px 0;">
                <input type="checkbox" id="cfgAlertaVencimentoSom" checked onchange="window.fhSalvarCfgAlertaSom(this.checked)">
                <span>🔔 Apitar (som) ao detectar vencimentos</span>
            </label>
        </div>
+       </div>
 
+       <div id="subCfgBackup" class="config-sub" style="display: none;">
        <div class="container">
-           <h2 style="color:#ffffff;">Gestão e Backups</h2>
+           <h2 style="color:#ffffff;">Backup do Sistema</h2>
            <div class="row" style="margin-top: 20px;">
                <div class="col"><button class="btn-primary" style="background-color: #2980b9;" onclick="fazerBackupLocal()">📥 1. Baixar Backup (PC)</button></div>
                <div class="col"><button class="btn-primary" style="background-color: #8e44ad;" onclick="fazerBackupNuvem()">☁️ 2. Salvar na Nuvem</button></div>
@@ -1114,6 +1134,7 @@
            <h3 style="color: #e74c3c;">Restauração de Sistema</h3>
            <input type="file" id="arquivoRestore" accept=".json" style="margin-bottom: 10px; padding: 5px; background: #ecf0f1; border-radius: 4px;">
            <button class="btn-danger" style="padding: 10px; font-size: 13px;" onclick="restaurarBackupLocal()">⚠️ RESTAURAR DE ARQUIVO</button>
+       </div>
        </div>
    </div>
 <!-- ================= MÓDULO DESPESAS (OBRAS) — dados locais (localStorage) ================= -->
@@ -1490,10 +1511,11 @@ window.excluirTodosProdutos = async function() {
            tabRegistro: 'submenuRegistro',
            tabDespCadastrar: 'submenuDespesas', tabDespRelatorio: 'submenuDespesas',
            tabDespGeral: 'submenuDespesas',
-           tabTerceiros: 'submenuDespesas'
+           tabTerceiros: 'submenuDespesas',
+           tabConfig: 'submenuConfig'
        };
        var grupoAlvo = gruposMap[idAba] || null;
-       [['submenuClientes','btnGrupoClientes'], ['submenuVendas','btnGrupoVendas'], ['submenuCaixa','btnTabCaixa'], ['submenuRegistro','btnTabRegistro'], ['submenuDespesas','btnGrupoDespesas']].forEach(function(par){
+       [['submenuClientes','btnGrupoClientes'], ['submenuVendas','btnGrupoVendas'], ['submenuCaixa','btnTabCaixa'], ['submenuRegistro','btnTabRegistro'], ['submenuDespesas','btnGrupoDespesas'], ['submenuConfig','btnTabConfig']].forEach(function(par){
            var grupo = document.getElementById(par[0]);
            var botaoPai = document.getElementById(par[1]);
            var aberto = (par[0] === grupoAlvo);
@@ -1526,11 +1548,11 @@ window.excluirTodosProdutos = async function() {
        var alvo = document.getElementById(idSubmenu);
        if (!alvo) return;
        var estaAberto = alvo.style.display !== 'none';
-       ['submenuClientes', 'submenuVendas', 'submenuCaixa', 'submenuRegistro', 'submenuDespesas'].forEach(function(gid){
+       ['submenuClientes', 'submenuVendas', 'submenuCaixa', 'submenuRegistro', 'submenuDespesas', 'submenuConfig'].forEach(function(gid){
            var g = document.getElementById(gid);
            if (g) g.style.display = 'none';
        });
-       ['btnGrupoClientes', 'btnGrupoVendas', 'btnTabCaixa', 'btnTabRegistro', 'btnGrupoDespesas'].forEach(function(bid){
+       ['btnGrupoClientes', 'btnGrupoVendas', 'btnTabCaixa', 'btnTabRegistro', 'btnGrupoDespesas', 'btnTabConfig'].forEach(function(bid){
            var b = document.getElementById(bid);
            if (b) b.classList.remove('grupo-aberto');
        });
@@ -1552,6 +1574,22 @@ window.excluirTodosProdutos = async function() {
        if (idSub === 'subCaixaBanco' && window.renderizarTabelaBanco) window.renderizarTabelaBanco();
        if (idSub === 'subCaixaPendentes' && window.renderizarTabelaPendentesCaixa) window.renderizarTabelaPendentesCaixa();
        if (idSub === 'subCaixaOrcamentos' && window.renderizarTabelaOrcamentos) window.renderizarTabelaOrcamentos();
+   };
+
+   window.abrirConfigSub = function(aba, botao) {
+       window.abrirAba('tabConfig', document.getElementById('btnTabConfig'));
+       var mapa = {
+           acessos: 'subCfgAcessos',
+           senha: 'subCfgSenha',
+           empresa: 'subCfgEmpresa',
+           alertas: 'subCfgAlertas',
+           backup: 'subCfgBackup'
+       };
+       document.querySelectorAll('#tabConfig .config-sub').forEach(function(s) { s.style.display = 'none'; });
+       var alvo = document.getElementById(mapa[aba]);
+       if (alvo) alvo.style.display = 'block';
+       document.querySelectorAll('#submenuConfig .submenu-btn').forEach(function(b) { b.classList.remove('active'); });
+       if (botao) botao.classList.add('active');
    };
 
    document.addEventListener('keydown', function(evento) { 

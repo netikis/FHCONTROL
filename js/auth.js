@@ -100,6 +100,8 @@
 
         if (user.role === 'balcao') {
             document.getElementById('btnTabConfig').style.display = 'none';
+            var subCfg = document.getElementById('submenuConfig');
+            if (subCfg) subCfg.style.display = 'none';
             window.abrirAba('tabVendas', document.getElementById('btnTabVendas'));
         } else {
             document.getElementById('btnTabConfig').style.display = 'block';
