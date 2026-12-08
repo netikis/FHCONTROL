@@ -455,7 +455,7 @@
                     <option value="ORCAMENTO">📄 Apenas Orçamento (Simulação)</option>
                 </select>
             </div>
-            <div class="col"><label style="color: #ffffff;">Nº da Venda</label><input type="number" id="vendaOS" style="font-weight: bold; color: #e74c3c;"></div>
+            <div class="col"><label style="color: #ffffff;">Nº da Venda</label><input type="number" id="vendaOS" readonly title="Número gerado pelo sistema. Venda e orçamento usam a mesma sequência." style="font-weight: bold; color: #e74c3c;"></div>
             
             <div class="col">
                 <label style="color: #ffffff;">Status Pgto</label>
@@ -598,7 +598,7 @@
             <div class="row form-group">
                 <div class="col">
                     <label style="color: #3498db;">Nº da OS</label>
-                    <input type="number" id="osNumero" style="font-weight: bold; color: #e74c3c;">
+                    <input type="number" id="osNumero" readonly title="Número gerado pelo sistema." style="font-weight: bold; color: #e74c3c;">
                 </div>
                 
                 <div class="col">
@@ -756,15 +756,15 @@
 </div>
 
 <script src="js/logo-fh.js"></script>
-<script src="js/helpers.js?v=20261130b"></script>
+<script src="js/helpers.js?v=20261208a"></script>
 <script src="js/caixa.js"></script>
 <script src="js/pendentes.js"></script>
 <script src="js/relatorios.js?v=20261130b"></script>
 <script src="js/documentos.js?v=20261130b"></script>
-<script src="js/cadastros.js"></script>
+<script src="js/cadastros.js?v=20261208a"></script>
 <script src="js/registro.js"></script>
 <script src="js/banco.js"></script>
-<script src="js/config.js"></script>
+<script src="js/config.js?v=20261208a"></script>
 
    <div id="tabCaixa" class="tab-content">
        <div id="subCaixaBalcao" class="subtab-content active">
@@ -2013,6 +2013,7 @@ window.addAoCarrinhoVenda_Estoque = function() {
     const selUn = document.getElementById('vendaUnidadeVenda');
     const ue = window.unidadeEfetivaVenda(p, selUn);
     const nomeExibir = `${p.nome} (Cód: ${p.codigo || '-'})`;
+    if (!window.confirmarVendaAbaixoDoCusto(custoUn, precoUn, p.nome)) return;
 
     carrinhoVenda.push({
         idProd: p.id, nome: nomeExibir, valor: precoUn * qtd, valorOriginal: precoUn, 
@@ -2041,6 +2042,7 @@ window.addAoCarrinhoVenda_Estoque = function() {
            if (isNaN(qtd) || qtd <= 0) return alert('Informe uma quantidade válida maior que zero (ex.: 3,5).');
 
            const nomeExibir = n;
+           if (!window.confirmarVendaAbaixoDoCusto(custoUn, precoUn, nomeExibir)) return;
            carrinhoVenda.push({
                nome: nomeExibir,
                valor: precoUn * qtd,
@@ -2223,7 +2225,7 @@ window.finalizarVenda = async function(event) {
     if (event) event.preventDefault();
     if (window.isSalvandoVenda) return; 
 
-    const os = parseInt(document.getElementById('vendaOS').value);
+    let os = parseInt(document.getElementById('vendaOS').value);
     const v = document.getElementById('vendaVencimento').value;
     const n = document.getElementById('vendaClienteBusca').value;
     const statusPag = document.getElementById('vendaStatusPag').value;
@@ -2248,6 +2250,8 @@ window.finalizarVenda = async function(event) {
     if (modoEdicaoVenda && !idNotaEditada) {
         return alert('Modo edição ativo, mas o ID da nota não foi encontrado.\n\nFeche esta tela, abra de novo pelo Registro (✏️ Ed) e salve — assim a alteração fica na mesma nota.');
     }
+    if (window.confirmarItensAbaixoDoCusto && !window.confirmarItensAbaixoDoCusto(carrinhoVenda)) return;
+    if (window.garantirNumeroDocLivre) os = window.garantirNumeroDocLivre('vendaOS', 1000, tipoDocSelecionado, idNotaEditada);
 
     window.isSalvandoVenda = true; 
 
@@ -2280,7 +2284,7 @@ window.finalizarVenda = async function(event) {
                 if (oldItem.ehEstoque && oldItem.idProd) {
                     const snapP = await get(ref(dbBanco, 'produtos/' + oldItem.idProd)); 
                     let pDb = snapP.val();
-                    if (pDb) await update(ref(dbBanco, 'produtos/' + oldItem.idProd), { quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, oldItem.qtdBaixa) }); 
+                    if (pDb) await update(ref(dbBanco, 'produtos/' + oldItem.idProd), { quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, oldItem.qtdBaixa, pDb.nome || oldItem.nome) }); 
                 }
             }
         }
@@ -2344,7 +2348,7 @@ window.finalizarVenda = async function(event) {
                 if (item.ehEstoque && item.idProd) {
                     const snap = await get(ref(dbBanco, 'produtos/' + item.idProd)); 
                     const pDb = snap.val();
-                    if (pDb) await update(ref(dbBanco, 'produtos/' + item.idProd), { quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, -item.qtdBaixa) }); 
+                    if (pDb) await update(ref(dbBanco, 'produtos/' + item.idProd), { quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, -item.qtdBaixa, pDb.nome || item.nome) }); 
                 }
             }
 
@@ -2561,6 +2565,7 @@ window.sincronizarTotaisDoDia = async function() {
            
            const selOs = document.getElementById('osUnidadeVenda');
            const ueOs = window.unidadeEfetivaVenda(p, selOs);
+           if (!window.confirmarVendaAbaixoDoCusto(custoUn, valUn, p.nome)) return;
            carrinhoOS.push({ 
                idProd: p.id, 
                nome: `[Estoque] ${p.nome}`, 
@@ -2740,7 +2745,7 @@ window.salvarOrdemDeServico = async function(event) {
     if(event) event.preventDefault();
     if(window.isSalvandoOS) return;
 
-    const numOS = parseInt(document.getElementById('osNumero').value); 
+    let numOS = parseInt(document.getElementById('osNumero').value); 
     const cliNome = document.getElementById('osClienteBusca').value; 
     const venc = document.getElementById('osVencimento').value;
     const statusPag = document.getElementById('osStatusPag').value;
@@ -2770,6 +2775,8 @@ window.salvarOrdemDeServico = async function(event) {
     if (modoEdicaoOS && !idNotaEditada) {
         return alert('Modo edição de OS ativo, mas o ID não foi encontrado.\n\nAbra novamente pelo Registro (✏️ Ed) e salve.');
     }
+    if (window.confirmarItensAbaixoDoCusto && !window.confirmarItensAbaixoDoCusto(carrinhoOS)) return;
+    if (window.garantirNumeroDocLivre) numOS = window.garantirNumeroDocLivre('osNumero', 10000, 'ORDEM DE SERVIÇO', idNotaEditada);
 
     window.isSalvandoOS = true; 
 
@@ -2796,7 +2803,7 @@ window.salvarOrdemDeServico = async function(event) {
             for (let oldItem of antigosItens) {
                 if (oldItem.ehEstoque && oldItem.idProd) {
                     const snapP = await get(ref(dbBanco, 'produtos/' + oldItem.idProd)); let pDb = snapP.val();
-                    if (pDb) await update(ref(dbBanco, 'produtos/' + oldItem.idProd), { quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, oldItem.qtdBaixa) }); 
+                    if (pDb) await update(ref(dbBanco, 'produtos/' + oldItem.idProd), { quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, oldItem.qtdBaixa, pDb.nome || oldItem.nome) }); 
                 }
             }
         }
@@ -2858,7 +2865,7 @@ window.salvarOrdemDeServico = async function(event) {
         for (let item of itensOSCongelados) {
             if (item.ehEstoque && item.idProd) {
                 const snap = await get(ref(dbBanco, 'produtos/' + item.idProd)); const pDb = snap.val();
-                if (pDb) { await update(ref(dbBanco, 'produtos/' + item.idProd), { quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, -item.qtdBaixa) }); }
+                if (pDb) { await update(ref(dbBanco, 'produtos/' + item.idProd), { quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, -item.qtdBaixa, pDb.nome || item.nome) }); }
             }
         }
 
@@ -3204,7 +3211,7 @@ window.editarDocumentoCaixa = function(id) {
                                const snapP = await get(ref(dbBanco, 'produtos/' + item.idProd)); 
                                let pDb = snapP.val();
                                if (pDb) { 
-                                   await update(ref(dbBanco, 'produtos/' + item.idProd), { quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, item.qtdBaixa) }); 
+                                   await update(ref(dbBanco, 'produtos/' + item.idProd), { quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, item.qtdBaixa, pDb.nome || item.nome) }); 
                                }
                            }
                        }

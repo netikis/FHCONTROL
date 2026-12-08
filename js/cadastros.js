@@ -345,6 +345,13 @@ window.calcularMargem = function() {
             unidadeMedida: window.normalizarUnidadeMedida(document.getElementById('prodUnidadeMedida') && document.getElementById('prodUnidadeMedida').value),
             foto: window.fotoBase64Atual
         };
+        if (!window.validarPrecoVenda(d.custo, d.venda)) {
+            if (!window.confirmarVendaAbaixoDoCusto(d.custo, d.venda, d.nome)) return;
+            d.vendaAbaixoCustoConfirmada = true;
+            d.vendaAbaixoCustoConfirmadaEm = new Date().toISOString();
+        } else {
+            d.vendaAbaixoCustoConfirmada = false;
+        }
         if (window.editandoProdId) {
             window.meuUpdate(window.meuRef(window.meuBanco, 'produtos/' + window.editandoProdId), d).then(() => window.cancelarEdicaoProd());
         } else {

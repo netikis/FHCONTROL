@@ -406,8 +406,111 @@ window.unidadeEfetivaVenda = function(p, selectEl) {
     return window.normalizarUnidadeMedida(p.unidadeMedida);
 };
 
-window.aplicarDeltaQtdDb = function(qAtual, delta) {
-    return Math.round(Math.max(0, (Number(qAtual) || 0) + (Number(delta) || 0)) * 100000) / 100000;
+// Travamento em 0 é só proteção final para o banco não gravar quantidade negativa.
+// Não corrige o cadastro e não zera item que já está negativo: isso fica para conferência física.
+// O bloqueio da venda/OS acontece antes, em simularEstoqueAposTroca.
+window.aplicarDeltaQtdDb = function(qAtual, delta, nomeProd) {
+    const atual = Number(qAtual) || 0;
+    const d = Number(delta) || 0;
+    const resultado = Math.round((atual + d) * 100000) / 100000;
+    if (resultado < -1e-9) {
+        console.warn('Estoque ficaria negativo. O travamento em 0 é só proteção, não correção do cadastro.', {
+            produto: nomeProd || '(sem nome)',
+            quantidadeAtual: atual,
+            delta: d,
+            resultado: resultado
+        });
+        return 0;
+    }
+    return resultado;
+};
+
+window.validarPrecoVenda = function(custo, venda) {
+    const c = Number(custo);
+    const v = Number(venda);
+    return !(isFinite(c) && isFinite(v) && v < c);
+};
+
+window.confirmarVendaAbaixoDoCusto = function(custo, venda, nome) {
+    if (window.validarPrecoVenda(custo, venda)) return true;
+    const titulo = nome ? (String(nome) + '\n') : '';
+    return confirm(
+        titulo +
+        'Atenção: preço de venda R$ ' + Number(venda).toFixed(2) +
+        ' abaixo do custo R$ ' + Number(custo).toFixed(2) +
+        '. Confirmar mesmo assim?'
+    );
+};
+
+window.confirmarItensAbaixoDoCusto = function(itens) {
+    const ruins = [];
+    (itens || []).forEach(function(it) {
+        if (!it || !it.ehEstoque) return;
+        const custo = Number(it.custoOriginal);
+        const venda = Number(it.valorOriginal);
+        if (!window.validarPrecoVenda(custo, venda)) {
+            ruins.push((it.nome || 'Item') + ': venda R$ ' + venda.toFixed(2) + ' abaixo do custo R$ ' + custo.toFixed(2));
+        }
+    });
+    if (!ruins.length) return true;
+    return confirm(
+        'Atenção: há itens com preço de venda abaixo do custo:\n\n' +
+        ruins.join('\n') +
+        '\n\nConfirmar mesmo assim?'
+    );
+};
+
+window.listarEstoqueNegativo = function(lista) {
+    const origem = lista || window.produtosGlobais || [];
+    return origem.filter(function(p) {
+        return Number(p && p.quantidade) < 0;
+    }).map(function(p) {
+        return {
+            id: p.id || null,
+            nome: p.nome || '',
+            codigo: p.codigo || '',
+            quantidade: Number(p.quantidade),
+            custo: p.custo,
+            venda: p.venda
+        };
+    });
+};
+
+window._tipoDocNorm = function(t) {
+    return String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+};
+
+window._tiposDaSerieDoc = function(tipoDoc) {
+    const t = window._tipoDocNorm(tipoDoc);
+    if (t === 'VENDA' || t === 'ORCAMENTO') return ['VENDA', 'ORCAMENTO'];
+    return [t];
+};
+
+window.numeroDocJaUsado = function(os, tipoDoc, idExceto) {
+    const serie = window._tiposDaSerieDoc(tipoDoc);
+    const n = Number(os);
+    if (!(n > 0)) return null;
+    return (window.caixaGlobal || []).find(function(v) {
+        if (!v) return false;
+        if (idExceto && String(v.id) === String(idExceto)) return false;
+        if (serie.indexOf(window._tipoDocNorm(v.tipo)) === -1) return false;
+        return Number(v.os) === n;
+    }) || null;
+};
+
+window.garantirNumeroDocLivre = function(inputId, valorInicial, tipoDoc, idExceto) {
+    const campo = document.getElementById(inputId);
+    if (!campo) return NaN;
+    const atual = parseInt(campo.value, 10);
+    const docEdit = idExceto ? (window.caixaGlobal || []).find(function(v) { return String(v.id) === String(idExceto); }) : null;
+    if (docEdit && Number(docEdit.os) === atual) return atual;
+    const conflito = window.numeroDocJaUsado(atual, tipoDoc, idExceto);
+    if (!conflito) return atual;
+    alert('Nº já usado (' + atual + ' em ' + (conflito.tipo || 'documento') + ').\nO sistema vai gerar outro número.');
+    const serie = window._tipoDocNorm(tipoDoc);
+    const tipoBase = (serie === 'VENDA' || serie === 'ORCAMENTO') ? 'VENDA' : tipoDoc;
+    window.gerarProximoNumeroDoc(inputId, valorInicial, tipoBase, { semDatas: true });
+    return parseInt(campo.value, 10);
 };
 
 // Soma qtdBaixa já “reservada” no carrinho para o mesmo produto (evita 2× ADD com o mesmo item)
@@ -869,13 +972,26 @@ window.simularEstoqueAposTroca = async function(dbBanco, itensNovos, idNotaEdita
             }
         }
     }
+    const faltas = [];
+    const fmt = window.formatQtdEstoque || function(n) { return String(n); };
     for (let item of itensNovos) {
         if (!item.ehEstoque || !item.idProd) continue;
         const q = Number(item.qtdBaixa) || 0;
-        virtual[item.idProd] = (virtual[item.idProd] || 0) - q;
+        const disponivel = virtual[item.idProd] || 0;
+        virtual[item.idProd] = disponivel - q;
         if (virtual[item.idProd] < -1e-6) {
-            return { ok: false, msg: 'Estoque insuficiente para um ou mais produtos nesta operação. Ajuste quantidades ou o cadastro.' };
+            faltas.push(
+                'Produto: ' + (item.nome || item.idProd) + '\n' +
+                'Quantidade pedida: ' + fmt(q) + '\n' +
+                'Disponível: ' + fmt(disponivel)
+            );
         }
+    }
+    if (faltas.length) {
+        return {
+            ok: false,
+            msg: 'Estoque insuficiente. A venda/OS não foi concluída e o estoque não foi baixado.\n\n' + faltas.join('\n\n')
+        };
     }
     return { ok: true };
 };
@@ -894,7 +1010,8 @@ window.iniciarImportacao = async function(inputElement) {
         try {
             const texto = e.target.result;
             const linhas = texto.split(/\r?\n/);
-            let importados = 0;
+            const prontos = [];
+            const abaixoCusto = [];
 
             for (let i = 1; i < linhas.length; i++) {
                 const linha = linhas[i].trim();
@@ -913,6 +1030,7 @@ window.iniciarImportacao = async function(inputElement) {
                 let cst = window.parseMoedaBr(col[3]);
                 let vnd = window.parseMoedaBr(col[4]);
                 let mrg = cst > 0 ? ((vnd - cst) / cst) * 100 : 0;
+                const qtdImp = window.parseQtdEstoque(limpar(col[5]));
                 
                 let novoProd = {
                     codigo: codPronto,
@@ -922,23 +1040,50 @@ window.iniciarImportacao = async function(inputElement) {
                     custo: cst, 
                     venda: vnd, 
                     margem: Number.parseFloat(mrg.toFixed(2)) || 0,
-                    quantidade: (() => { const q = window.parseQtdEstoque(limpar(col[5])); return isNaN(q) ? 0 : q; })(), 
-                    estoque: (() => { const q = window.parseQtdEstoque(limpar(col[5])); return isNaN(q) ? 0 : q; })(), 
+                    quantidade: isNaN(qtdImp) ? 0 : qtdImp, 
+                    estoque: isNaN(qtdImp) ? 0 : qtdImp, 
                     ncm: limpar(col[6]) || '', 
                     unidadeMedida: 'un',
                     foto: '' 
                 };
 
-                if (!window.meuBanco || !window.meuPush || !window.meuSet || !window.meuRef) {
-                    throw new Error("As chaves do Firebase não foram encontradas!");
-                }
+                if (!window.validarPrecoVenda(cst, vnd)) abaixoCusto.push(novoProd);
+                else prontos.push(novoProd);
+            }
 
-                await window.meuSet(window.meuPush(window.meuRef(window.meuBanco, 'produtos')), novoProd);
-                importados++;
+            if (!window.meuBanco || !window.meuPush || !window.meuSet || !window.meuRef) {
+                throw new Error("As chaves do Firebase não foram encontradas!");
+            }
+
+            let gravarAbaixo = false;
+            if (abaixoCusto.length) {
+                const amostra = abaixoCusto.slice(0, 20).map(function(p) {
+                    return p.nome + ': venda R$ ' + Number(p.venda).toFixed(2) + ' abaixo do custo R$ ' + Number(p.custo).toFixed(2);
+                }).join('\n');
+                const resto = abaixoCusto.length > 20 ? '\n... e mais ' + (abaixoCusto.length - 20) + ' linha(s).' : '';
+                gravarAbaixo = confirm(
+                    'Estas linhas estão com venda abaixo do custo e ainda não foram gravadas:\n\n' +
+                    amostra + resto +
+                    '\n\nConfirmar e gravar essas linhas mesmo assim?'
+                );
+                if (gravarAbaixo) {
+                    abaixoCusto.forEach(function(p) {
+                        p.vendaAbaixoCustoConfirmada = true;
+                        p.vendaAbaixoCustoConfirmadaEm = new Date().toISOString();
+                    });
+                }
+            }
+
+            const paraGravar = gravarAbaixo ? prontos.concat(abaixoCusto) : prontos;
+            for (let j = 0; j < paraGravar.length; j++) {
+                await window.meuSet(window.meuPush(window.meuRef(window.meuBanco, 'produtos')), paraGravar[j]);
             }
 
             document.body.style.cursor = 'default';
-            alert(`✅ SUCESSO!\n\nForam importados ${importados} produtos.\nO Preço de Custo e a Porcentagem foram calculados e salvos corretamente!`);
+            const puladas = gravarAbaixo ? 0 : abaixoCusto.length;
+            alert(`✅ SUCESSO!\n\nForam importados ${paraGravar.length} produtos.` +
+                (puladas ? `\n${puladas} linha(s) com venda abaixo do custo ficaram de fora.` : '') +
+                `\nO Preço de Custo e a Porcentagem foram calculados e salvos corretamente!`);
             window.location.reload();
 
         } catch(err) {
@@ -1406,14 +1551,18 @@ window._vincularDownloadPdfCliente = function (janela, nomeArquivo) {
  * Extraido do index. Nao grava venda nem baixa estoque.
  */
        // --- FUNÇÕES COMPARTILHADAS GLOBAIS ---
-       window.gerarProximoNumeroDoc = function(inputId, valorInicial, tipoDoc) {
-           let maxNum = valorInicial; 
-           (window.caixaGlobal || []).forEach(v => { 
-           if(v.tipo === tipoDoc && v.os && v.os >= maxNum) { 
-                   maxNum = v.os; 
-               } 
+       window.gerarProximoNumeroDoc = function(inputId, valorInicial, tipoDoc, opts) {
+           opts = opts || {};
+           let maxNum = valorInicial;
+           const serie = window._tiposDaSerieDoc(tipoDoc);
+           (window.caixaGlobal || []).forEach(v => {
+               const tipo = window._tipoDocNorm(v && v.tipo);
+               const os = Number(v && v.os);
+               if (serie.indexOf(tipo) !== -1 && os >= maxNum) maxNum = os;
            });
-           document.getElementById(inputId).value = maxNum + 1;
+           const campoNum = document.getElementById(inputId);
+           if (campoNum) campoNum.value = maxNum + 1;
+           if (opts.semDatas) return;
            if(document.getElementById('vendaVencimento')) document.getElementById('vendaVencimento').valueAsDate = new Date(); 
            if(document.getElementById('vendaDataEmissao')) document.getElementById('vendaDataEmissao').valueAsDate = new Date();
            if(document.getElementById('osVencimento')) document.getElementById('osVencimento').valueAsDate = new Date();

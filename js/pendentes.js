@@ -366,7 +366,7 @@ window.excluirNotaPendente = async function (id, opcoes) {
                     const pDb = snapP.val();
                     if (pDb) {
                         await update(ref(dbBanco, 'produtos/' + item.idProd), {
-                            quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, item.qtdBaixa)
+                            quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, item.qtdBaixa, pDb.nome || item.nome)
                         });
                     }
                 }

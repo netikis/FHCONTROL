@@ -9,7 +9,44 @@ if (!Array.isArray(window.usuariosGlobais)) window.usuariosGlobais = [];
        // --- 6. SEGURANÇA (BACKUP E RESTAURAÇÃO) ---
        window.fazerBackupLocal = async function() { try { const snap = await window.meuGet(window.meuRef(window.meuBanco, '/')); const json = JSON.stringify(snap.val(), null, 2); const blob = new Blob([json], { type: "application/json" }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `FH_Backup_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.json`; a.click(); alert("Backup Local finalizado!"); } catch (e) { alert("Erro: " + e); } }
        window.fazerBackupNuvem = async function() { try { const snap = await window.meuGet(window.meuRef(window.meuBanco, '/')); const d = snap.val(); if (d && d.backups) delete d.backups; await window.meuSet(window.meuRef(window.meuBanco, 'backups/backup_' + Date.now()), { data: new Date().toLocaleString('pt-BR'), conteudo: d }); alert("Cópia salva na nuvem!"); } catch(e) { alert("Erro: " + e); } }
-       window.restaurarBackupLocal = function() { const f = document.getElementById('arquivoRestore').files; if (!f || f.length === 0) return alert("Selecione um arquivo."); if (!confirm("RISCO: Substituir tudo?")) return; const r = new FileReader(); r.onload = async function(e) { try { await window.meuSet(window.meuRef(window.meuBanco, '/'), JSON.parse(e.target.result)); alert("Restauração Concluída!"); window.location.reload(); } catch (err) { alert("Falha ao restaurar: " + err); } }; r.readAsText(f); }
+       window._avisosBackupInvalido = function(dados) {
+           const avisos = [];
+           const produtos = dados && dados.produtos;
+           if (!produtos || typeof produtos !== 'object') return avisos;
+           Object.keys(produtos).forEach(function(k) {
+               const p = produtos[k] || {};
+               const q = Number(p.quantidade);
+               const nome = p.nome || k;
+               if (isFinite(q) && q < 0) avisos.push(nome + ': quantidade ' + q + ' (negativa)');
+               const custo = window.parseMoedaBr ? window.parseMoedaBr(p.custo) : Number(p.custo);
+               const venda = window.parseMoedaBr ? window.parseMoedaBr(p.venda) : Number(p.venda);
+               if (window.validarPrecoVenda && !window.validarPrecoVenda(custo, venda)) {
+                   avisos.push(nome + ': venda R$ ' + Number(venda).toFixed(2) + ' abaixo do custo R$ ' + Number(custo).toFixed(2));
+               }
+           });
+           return avisos;
+       };
+       window.restaurarBackupLocal = function() {
+           const f = document.getElementById('arquivoRestore').files;
+           if (!f || f.length === 0) return alert("Selecione um arquivo.");
+           if (!confirm("RISCO: Substituir tudo?")) return;
+           const r = new FileReader();
+           r.onload = async function(e) {
+               try {
+                   const dados = JSON.parse(e.target.result);
+                   const avisos = window._avisosBackupInvalido(dados);
+                   if (avisos.length) {
+                       const texto = avisos.slice(0, 30).join('\n');
+                       const extra = avisos.length > 30 ? ('\n... e mais ' + (avisos.length - 30) + ' item(ns).') : '';
+                       if (!confirm('O backup tem dados para conferir antes de restaurar:\n\n' + texto + extra + '\n\nRestaurar mesmo assim?')) return;
+                   }
+                   await window.meuSet(window.meuRef(window.meuBanco, '/'), dados);
+                   alert("Restauração Concluída!");
+                   window.location.reload();
+               } catch (err) { alert("Falha ao restaurar: " + err); }
+           };
+           r.readAsText(f);
+       };
        
         // Motor de login: js/auth.js (Fase 3)
 
