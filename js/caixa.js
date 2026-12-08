@@ -555,6 +555,93 @@ window._calcularFluxoBancoAtual = function () {
     };
 };
 
+window.paginaAtualUltimasVendas = 1;
+window.itensPorPaginaUltimasVendas = 15;
+window.termoBuscaUltimasVendas = '';
+
+window.rotuloStatusVenda = function(doc) {
+    var status = (doc && doc.statusPagamento) || 'PAGO';
+    var forma = String((doc && doc.formaPagamento) || 'Dinheiro').replace('Cartão de ', '');
+    if (status === 'PAGO') return { pago: true, texto: 'PAGO - ' + forma.toUpperCase() };
+    return { pago: false, texto: 'NÃO PAGO' };
+};
+
+window.atualizarResumoStatusVenda = function() {
+    var st = document.getElementById('vendaStatusPag');
+    var fp = document.getElementById('vendaPagamento');
+    var box = document.getElementById('vendaStatusResumo');
+    if (!st || !box) return;
+    var rotulo = window.rotuloStatusVenda({
+        statusPagamento: st.value,
+        formaPagamento: fp ? fp.value : 'Dinheiro'
+    });
+    box.textContent = rotulo.texto;
+    box.style.backgroundColor = rotulo.pago ? '#27ae60' : '#e67e22';
+};
+
+window.filtrarUltimasVendas = function() {
+    var el = document.getElementById('buscaUltimasVendas');
+    window.termoBuscaUltimasVendas = el ? String(el.value || '').toLowerCase() : '';
+    window.paginaAtualUltimasVendas = 1;
+    window.renderizarUltimasVendas();
+};
+
+window.mudarPaginaUltimasVendas = function(delta) {
+    window.paginaAtualUltimasVendas = Math.max(1, (window.paginaAtualUltimasVendas || 1) + delta);
+    window.renderizarUltimasVendas();
+};
+
+window.renderizarUltimasVendas = function() {
+    var tabela = document.getElementById('tabelaUltimasVendas');
+    if (!tabela) return;
+    var termo = window.termoBuscaUltimasVendas || '';
+    var esc = function(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    };
+    var lista = (window.caixaGlobal || []).filter(function(v) {
+        var tipo = String(v && v.tipo || '').toUpperCase();
+        if (tipo !== 'VENDA' && tipo !== 'VD') return false;
+        if (!termo) return true;
+        return String(v.clienteNome || '').toLowerCase().indexOf(termo) >= 0
+            || String(v.os || '').toLowerCase().indexOf(termo) >= 0
+            || String(v.vendedor || '').toLowerCase().indexOf(termo) >= 0;
+    });
+    if (!lista.length) {
+        tabela.innerHTML = '<tr><td colspan="7" style="text-align:center;">Nenhuma venda encontrada.</td></tr>';
+        var vazio = document.getElementById('infoPaginaUltimasVendas');
+        if (vazio) vazio.innerText = 'Pág 1 de 1';
+        return;
+    }
+    var porPag = window.itensPorPaginaUltimasVendas || 15;
+    var maxPag = Math.max(1, Math.ceil(lista.length / porPag));
+    if (window.paginaAtualUltimasVendas > maxPag) window.paginaAtualUltimasVendas = maxPag;
+    if (window.paginaAtualUltimasVendas < 1) window.paginaAtualUltimasVendas = 1;
+    var inicio = (window.paginaAtualUltimasVendas - 1) * porPag;
+    var pagina = lista.slice(inicio, inicio + porPag);
+    var info = document.getElementById('infoPaginaUltimasVendas');
+    if (info) info.innerText = 'Pág ' + window.paginaAtualUltimasVendas + ' de ' + maxPag;
+    tabela.innerHTML = '';
+    pagina.forEach(function(v) {
+        var rotulo = window.rotuloStatusVenda(v);
+        var cor = rotulo.pago ? '#27ae60' : '#e67e22';
+        var data = window.dataEfetivaCaixaDia ? window.dataEfetivaCaixaDia(v) : (v.dataStr || '-');
+        var total = (parseFloat(v.total) || 0).toFixed(2);
+        var id = esc(v.id);
+        var tr = document.createElement('tr');
+        tr.innerHTML =
+            '<td style="font-weight:bold;color:#ffffff;">' + esc(v.os || '-') + '</td>' +
+            '<td style="font-weight:bold;">' + esc(data) + '</td>' +
+            '<td style="font-weight:bold;">' + esc(v.clienteNome || '-') + '</td>' +
+            '<td>' + esc(v.vendedor || '-') + '</td>' +
+            '<td style="color:#2ecc71;font-weight:bold;">R$ ' + total + '</td>' +
+            '<td><span class="badge-status-venda" style="background:' + cor + ';">' + esc(rotulo.texto) + '</span></td>' +
+            '<td><button type="button" class="btn-secundario" style="background:#1d4ed8;color:#fff;border:none;padding:6px 10px;font-weight:800;" onclick="window.editarDocumentoCaixa(\'' + id + '\')">Abrir nota</button></td>';
+        tabela.appendChild(tr);
+    });
+};
+
 window.atualizarPainelBanco = function() {
     const fluxo = window._calcularFluxoBancoAtual();
     if (document.getElementById('dashIniBanco')) {

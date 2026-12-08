@@ -75,7 +75,7 @@
    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 
-   <link rel="stylesheet" href="css/styles.css?v=20261130f">
+   <link rel="stylesheet" href="css/styles.css?v=20261208b">
 </head>
 <body>
 
@@ -258,6 +258,7 @@
    <div id="submenuVendas" class="submenu-lateral" style="display: none;">
        <button class="submenu-btn" id="btnTabCadastroProd" onclick="abrirAba('tabCadastroProd', this); if(window.renderizarTabelaEstoque) window.renderizarTabelaEstoque();">🏷️ Cadastro de Produtos</button>
        <button class="submenu-btn" id="btnTabVendas" onclick="abrirAba('tabVendas', this)">🧾 Venda / Orçamento</button>
+       <button class="submenu-btn" id="btnTabUltimasVendas" onclick="abrirAba('tabUltimasVendas', this)">🕒 Últimas vendas</button>
        <button class="submenu-btn" id="btnTabOS" onclick="abrirAba('tabOS', this)">📝 Ordem de Serviço em Campo</button>
    </div>
 
@@ -459,15 +460,16 @@
             
             <div class="col">
                 <label style="color: #ffffff;">Status Pgto</label>
-                <select id="vendaStatusPag" style="font-weight: bold; background-color: #2c3e50; color: #f1c40f; border: 1px solid #ffffff;">
-                    <option value="PAGO" selected>✅ PAGO (Soma no Caixa)</option>
-                    <option value="PENDENTE">⏳ PENDENTE (Não Soma)</option>
+                <select id="vendaStatusPag" onchange="if(window.atualizarResumoStatusVenda) window.atualizarResumoStatusVenda()" style="font-weight: bold; background-color: #2c3e50; color: #f1c40f; border: 1px solid #ffffff;">
+                    <option value="PAGO" selected>✅ PAGO</option>
+                    <option value="PENDENTE">❌ NÃO PAGO</option>
                 </select>
+                <div id="vendaStatusResumo" class="badge-status-venda" style="margin-top:8px;background:#27ae60;">PAGO - DINHEIRO</div>
             </div>
             
             <div class="col">
                 <label style="color: #ffffff;">Forma de Pagamento</label>
-                <select id="vendaPagamento" style="font-weight: bold; background-color: #2c3e50; color: #ffffff; border: 1px solid #ffffff;">
+                <select id="vendaPagamento" onchange="if(window.atualizarResumoStatusVenda) window.atualizarResumoStatusVenda()" style="font-weight: bold; background-color: #2c3e50; color: #ffffff; border: 1px solid #ffffff;">
                     <option value="Dinheiro">💵 Dinheiro</option>
                     <option value="Cartão de Débito">💳 Débito</option>
                     <option value="Cartão de Crédito">💳 Crédito</option>
@@ -588,6 +590,38 @@
     </div>
 </div>
 
+<div id="tabUltimasVendas" class="tab-content">
+    <div class="container">
+        <h2>Últimas vendas</h2>
+        <p style="font-size: 13px; color: #bdc3c7; margin-top: 0;">Veja o que foi vendido, abra a nota e troque o status de <strong style="color:#2ecc71;">PAGO</strong> para <strong style="color:#f39c12;">NÃO PAGO</strong>.</p>
+        <div class="toolbar" style="margin-top: 10px;">
+            <input type="search" id="buscaUltimasVendas" class="search-bar" placeholder="Cliente, vendedor ou Nº da venda..." oninput="if(window.filtrarUltimasVendas) window.filtrarUltimasVendas()" />
+            <div class="pagination">
+                <button type="button" onclick="if(window.mudarPaginaUltimasVendas) window.mudarPaginaUltimasVendas(-1)">◀ Ant</button>
+                <span id="infoPaginaUltimasVendas" style="margin: 0 10px;">Pág 1</span>
+                <button type="button" onclick="if(window.mudarPaginaUltimasVendas) window.mudarPaginaUltimasVendas(1)">Próx ▶</button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Nº</th>
+                        <th>Data</th>
+                        <th>Cliente</th>
+                        <th>Vendedor</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th>Nota</th>
+                    </tr>
+                </thead>
+                <tbody id="tabelaUltimasVendas">
+                    <tr><td colspan="7" style="text-align:center;">Carregando vendas…</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
 
 <div id="tabOS" class="tab-content">
     <div class="container">
@@ -757,7 +791,7 @@
 
 <script src="js/logo-fh.js"></script>
 <script src="js/helpers.js?v=20261208a"></script>
-<script src="js/caixa.js"></script>
+<script src="js/caixa.js?v=20261208b"></script>
 <script src="js/pendentes.js"></script>
 <script src="js/relatorios.js?v=20261130b"></script>
 <script src="js/documentos.js?v=20261130b"></script>
@@ -1506,7 +1540,7 @@ window.excluirTodosProdutos = async function() {
        var gruposMap = {
            tabCadastroCliente: 'submenuClientes', tabClientesCad: 'submenuClientes',
            tabCadastroProd: 'submenuVendas',
-           tabVendas: 'submenuVendas', tabOS: 'submenuVendas',
+           tabVendas: 'submenuVendas', tabUltimasVendas: 'submenuVendas', tabOS: 'submenuVendas',
            tabCaixa: 'submenuCaixa',
            tabRegistro: 'submenuRegistro',
            tabDespCadastrar: 'submenuDespesas', tabDespRelatorio: 'submenuDespesas',
@@ -1532,7 +1566,9 @@ window.excluirTodosProdutos = async function() {
                window.gerarProximoNumeroDoc('vendaOS', 1000, 'VENDA');
                document.getElementById('vendaStatusPag').value = 'PAGO'; 
            }
+           if (window.atualizarResumoStatusVenda) window.atualizarResumoStatusVenda();
        }
+       if (idAba === 'tabUltimasVendas' && window.renderizarUltimasVendas) window.renderizarUltimasVendas();
        if (idAba === 'tabOS') {
            window.carregarSelectsGerais();
            if(!window.editandoDocId && !sessionStorage.getItem('idNotaEditando')) {
@@ -1630,6 +1666,7 @@ window.excluirTodosProdutos = async function() {
        document.getElementById('vendaStatusPag').value = 'PAGO';
        document.getElementById('osStatusPag').value = 'PENDENTE';
        document.getElementById('vendaPagamento').value = 'Dinheiro';
+       if (window.atualizarResumoStatusVenda) window.atualizarResumoStatusVenda();
        document.getElementById('osPagamento').value = 'Dinheiro';
        if (document.getElementById('vendaDataEmissao')) document.getElementById('vendaDataEmissao').valueAsDate = new Date();
        if (document.getElementById('vendaVencimento')) document.getElementById('vendaVencimento').valueAsDate = new Date();
@@ -2944,6 +2981,7 @@ window.salvarOrdemDeServico = async function(event) {
     if(window.renderizarTabelaBanco) window.renderizarTabelaBanco();
     if(window.renderizarTabelaPendentesCaixa) window.renderizarTabelaPendentesCaixa();
     if(window.renderizarTabelaOrcamentos) window.renderizarTabelaOrcamentos();
+    if(window.renderizarUltimasVendas) window.renderizarUltimasVendas();
     if(window.atualizarPainelBanco) window.atualizarPainelBanco();
 });
        
@@ -3136,6 +3174,7 @@ window.editarDocumentoCaixa = function(id) {
             if (doc.formaPagamento && document.getElementById('vendaPagamento')) {
                 document.getElementById('vendaPagamento').value = doc.formaPagamento;
             }
+            if (window.atualizarResumoStatusVenda) window.atualizarResumoStatusVenda();
             document.getElementById('vendaObservacao').value = doc.observacao || '';
             
             carrinhoVenda = carrinhoClonado; // Recebe o clone
