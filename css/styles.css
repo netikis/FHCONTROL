@@ -194,6 +194,25 @@
        .form-group { 
            margin-bottom: 12px; 
        }
+
+       .linha-codigo-barra {
+           display: flex;
+           align-items: center;
+           gap: 8px;
+           margin-bottom: 8px;
+       }
+       .rotulo-codigo-barra {
+           flex: 0 0 118px;
+           font-size: 12px;
+           font-weight: 800;
+           color: #1a252f;
+       }
+       .linha-codigo-barra input { flex: 1; margin: 0; }
+       .btn-remover-codigo {
+           flex: 0 0 auto;
+           margin: 0;
+           padding: 7px 10px;
+       }
        
        label { 
            display: block; 

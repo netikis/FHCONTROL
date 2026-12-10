@@ -75,7 +75,7 @@
    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 
-   <link rel="stylesheet" href="css/styles.css?v=20261208b">
+   <link rel="stylesheet" href="css/styles.css?v=20261209a">
 </head>
 <body>
 
@@ -382,9 +382,19 @@
                 <div class="bloco-lancamento">
                     <div class="row form-group">
                         <div class="col" style="flex: 2;"><label>Nome do Produto/Serviço</label><input type="text" id="prodNome" required></div>
-                        <div class="col" style="flex: 1;"><label>Cód. Barras</label><input type="text" id="prodCodigo" placeholder="Bipar código..."></div>
                         <div class="col" style="flex: 0.8;"><label>NCM</label><input type="text" id="prodNcm" placeholder="NCM..."></div>
                         <div class="col" style="flex: 1.5;"><label>Categoria</label><input type="text" id="prodCategoria" placeholder="Ex: Cabos, Eletrônica..." required></div>
+                    </div>
+                    <div class="form-group" id="blocoCodigosBarras">
+                        <label>Códigos de barras do mesmo produto</label>
+                        <p style="font-size: 12px; margin: 0 0 8px 0;">Um item só, várias marcas. Ex.: gás azul 210 ml e gás vermelho 210 ml. O primário é o principal; os outros bipam o mesmo estoque.</p>
+                        <div id="listaCodigosBarras">
+                            <div class="linha-codigo-barra">
+                                <span class="rotulo-codigo-barra">Primário</span>
+                                <input type="text" id="prodCodigo" placeholder="Bipar o código principal...">
+                            </div>
+                        </div>
+                        <button type="button" class="btn-acao" id="btnAddCodigoBarra" onclick="window.adicionarCampoCodigoBarra()">+ Adicionar outro código de barras</button>
                     </div>
                     <div class="row form-group">
                         <div class="col"><label>Preço de Custo (R$)</label><input type="number" step="0.01" id="prodCusto" required></div>
@@ -790,12 +800,12 @@
 </div>
 
 <script src="js/logo-fh.js"></script>
-<script src="js/helpers.js?v=20261208a"></script>
+<script src="js/helpers.js?v=20261209a"></script>
 <script src="js/caixa.js?v=20261208b"></script>
 <script src="js/pendentes.js"></script>
 <script src="js/relatorios.js?v=20261130b"></script>
 <script src="js/documentos.js?v=20261130b"></script>
-<script src="js/cadastros.js?v=20261208a"></script>
+<script src="js/cadastros.js?v=20261209a"></script>
 <script src="js/registro.js"></script>
 <script src="js/banco.js"></script>
 <script src="js/config.js?v=20261208a"></script>
@@ -1416,17 +1426,13 @@ window.excluirTodosProdutos = async function() {
    window.produtoSelecionadoNaBuscaVenda = function() {
        const termoBusca = (document.getElementById('vendaProdutoEstoqueBusca') && document.getElementById('vendaProdutoEstoqueBusca').value || '').trim();
        if (!termoBusca) return null;
-       let p = produtosGlobais.find(x => String(x.nome).trim().toLowerCase() === termoBusca.toLowerCase() || String(x.codigo).trim() === termoBusca);
-       if (!p) p = produtosGlobais.find(x => String(x.nome).toLowerCase().includes(termoBusca.toLowerCase()) || String(x.codigo).toLowerCase().includes(termoBusca.toLowerCase()));
-       return p || null;
+       return window.buscarProdutoEstoque(termoBusca);
    };
 
    window.produtoSelecionadoNaBuscaOS = function() {
        const n = (document.getElementById('osProdutoEstoqueBusca') && document.getElementById('osProdutoEstoqueBusca').value || '').trim();
        if (!n) return null;
-       let p = produtosGlobais.find(x => String(x.nome).trim().toLowerCase() === n.toLowerCase() || String(x.codigo).trim() === n);
-       if (!p) p = produtosGlobais.find(x => String(x.nome).toLowerCase().includes(n.toLowerCase()) || String(x.codigo).toLowerCase().includes(n.toLowerCase()));
-       return p || null;
+       return window.buscarProdutoEstoque(n);
    };
 
    window.atualizarResumoEstoqueVenda = function() {
@@ -1883,13 +1889,7 @@ window.excluirTodosProdutos = async function() {
         return;
     }
 
-    // 1. Tenta achar o produto pelo nome EXATO ou código EXATO
-    let p = produtosGlobais.find(x => String(x.nome).trim().toLowerCase() === termoBusca.toLowerCase() || String(x.codigo).trim() === termoBusca);
-
-    // 2. BUSCA INTELIGENTE: Se não achou exato, procura por parte do nome!
-    if (!p) {
-        p = produtosGlobais.find(x => String(x.nome).toLowerCase().includes(termoBusca.toLowerCase()) || String(x.codigo).toLowerCase().includes(termoBusca.toLowerCase()));
-    }
+    let p = window.buscarProdutoEstoque(termoBusca);
 
     const vu = document.getElementById('vendaUnidadeVenda');
     if (vu) vu.value = '';
@@ -1927,7 +1927,7 @@ window.excluirTodosProdutos = async function() {
            let un = selUn && selUn.value;
            if (!un) {
                const busca = document.getElementById('vendaProdutoEstoqueBusca');
-               const p = busca && (produtosGlobais || []).find(x => String(x.nome).trim().toLowerCase() === busca.value.trim().toLowerCase() || String(x.codigo).trim() === busca.value.trim());
+               const p = busca && window.buscarProdutoEstoque(busca.value);
                if (p) un = p.unidadeMedida;
            }
            if (window.atualizarRotuloQtdCampo) window.atualizarRotuloQtdCampo('vendaProdutoQtdLabel', un || 'un');
@@ -2005,7 +2005,7 @@ window.addAoCarrinhoVenda_Estoque = function() {
     if (!busca || isNaN(precoUn)) return alert("Selecione um produto e confira os valores.");
     if (isNaN(qtd) || qtd <= 0) return alert("Informe uma quantidade válida maior que zero (ex.: 3,5).");
 
-    const p = produtosGlobais.find(x => String(x.nome).trim().toLowerCase() === busca.trim().toLowerCase() || String(x.codigo).trim() === busca.trim());
+    const p = window.buscarProdutoEstoque(busca);
     
     // MÁGICA 2: Proteção para NUNCA deixar adicionar um item invisível pro estoque!
     if (!p) {
@@ -2153,7 +2153,7 @@ window.addAoCarrinhoVenda_Estoque = function() {
         if (item.margemOriginal !== undefined) document.getElementById('vendaProdutoMargem').value = item.margemOriginal.toFixed(2);
         if (item.valorOriginal !== undefined) document.getElementById('vendaProdutoPrecoFinal').value = item.valorOriginal.toFixed(2);
 
-        const pEd = produtosGlobais.find(x => String(x.nome).trim().toLowerCase() === nomePuro.toLowerCase() || String(x.codigo).trim() === nomePuro);
+        const pEd = window.buscarProdutoEstoque(nomePuro);
         const vu = document.getElementById('vendaUnidadeVenda');
         if (vu) {
             vu.value = '';
@@ -2481,13 +2481,7 @@ window.sincronizarTotaisDoDia = async function() {
         return;
     }
 
-    // 1. Tenta achar exato
-    let p = produtosGlobais.find(x => String(x.nome).trim().toLowerCase() === n.toLowerCase() || String(x.codigo).trim() === n);
-    
-    // 2. BUSCA INTELIGENTE: Tenta achar parcial
-    if (!p) {
-        p = produtosGlobais.find(x => String(x.nome).toLowerCase().includes(n.toLowerCase()) || String(x.codigo).toLowerCase().includes(n.toLowerCase()));
-    }
+    let p = window.buscarProdutoEstoque(n);
 
     if(p) {
         campoBusca.value = p.nome;
@@ -2570,7 +2564,7 @@ window.sincronizarTotaisDoDia = async function() {
            if (!n || isNaN(valTotal)) return alert("Selecione um produto do estoque válido.");
            if (isNaN(qtd) || qtd <= 0) return alert("Informe uma quantidade válida maior que zero (ex.: 3,5).");
            
-           const p = produtosGlobais.find(x => String(x.nome).trim().toLowerCase() === n.trim().toLowerCase() || String(x.codigo).trim() === n.trim());
+           const p = window.buscarProdutoEstoque(n);
            if (!p) return alert("Produto não encontrado no estoque!");
 
            const dispOS = window.calcularDisponivelEstoque(p, carrinhoOS, 'OS');
@@ -2703,7 +2697,7 @@ window.sincronizarTotaisDoDia = async function() {
                if (item.valorOriginal !== undefined) document.getElementById('osEstoqueValUn').value = item.valorOriginal.toFixed(2);
                
                window.calcTotalEstoqueOS();
-               const pOsEd = produtosGlobais.find(x => String(x.nome).trim().toLowerCase() === nomePuro.toLowerCase() || String(x.codigo).trim() === nomePuro);
+               const pOsEd = window.buscarProdutoEstoque(nomePuro);
                const oum = document.getElementById('osUnidadeVenda');
                if (oum) {
                    oum.value = '';

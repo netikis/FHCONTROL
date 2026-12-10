@@ -1587,6 +1587,47 @@ window._vincularDownloadPdfCliente = function (janela, nomeArquivo) {
     if(dProdOS) dProdOS.innerHTML = ''; 
 };
 
+window.codigosBarrasDoProduto = function(p) {
+    const lista = [];
+    function add(v) {
+        const s = String(v == null ? '' : v).trim();
+        if (!s) return;
+        if (!lista.some(function(x) { return x.toLowerCase() === s.toLowerCase(); })) lista.push(s);
+    }
+    if (!p) return lista;
+    add(p.codigo);
+    add(p.codigo_barra);
+    add(p.codigo_barras);
+    const extras = p.codigosExtras;
+    if (Array.isArray(extras)) extras.forEach(add);
+    else if (extras && typeof extras === 'object') Object.keys(extras).forEach(function(k) { add(extras[k]); });
+    return lista;
+};
+
+window.produtoVisivelNaBuscaEstoque = function(p, termo) {
+    const t = String(termo || '').toLowerCase();
+    if (!t) return true;
+    if (p && p.nome && String(p.nome).toLowerCase().includes(t)) return true;
+    if (p && p.categoria && String(p.categoria).toLowerCase().includes(t)) return true;
+    return window.codigosBarrasDoProduto(p).some(function(c) { return c.toLowerCase().includes(t); });
+};
+
+window.buscarProdutoEstoque = function(termo) {
+    const t = String(termo || '').trim();
+    if (!t) return null;
+    const lista = window.produtosGlobais || [];
+    const tl = t.toLowerCase();
+    let p = lista.find(function(x) {
+        return String(x.nome || '').trim().toLowerCase() === tl || window.codigosBarrasDoProduto(x).some(function(c) { return c === t; });
+    });
+    if (!p) {
+        p = lista.find(function(x) {
+            return String(x.nome || '').toLowerCase().includes(tl) || window.codigosBarrasDoProduto(x).some(function(c) { return c.toLowerCase().includes(tl); });
+        });
+    }
+    return p || null;
+};
+
 // 3. NOVA FUNÇÃO: Busca inteligente (só filtra o estoque quando você digita ou bipa)
 window.filtrarDatalistProdutosDinamicamente = function(termo, datalistId) {
     const datalist = document.getElementById(datalistId);
@@ -1602,10 +1643,9 @@ window.filtrarDatalistProdutosDinamicamente = function(termo, datalistId) {
 
     let optProd = '';
     // Procura no estoque e limita a 30 opções para a tela não travar e ser instantâneo
-    let resultados = (window.produtosGlobais || []).filter(p => 
-        (p.nome && p.nome.toLowerCase().includes(termo)) || 
-        (p.codigo && String(p.codigo).toLowerCase().includes(termo))
-    ).slice(0, 30); 
+    let resultados = (window.produtosGlobais || []).filter(function(p) {
+        return window.produtoVisivelNaBuscaEstoque(p, termo);
+    }).slice(0, 30); 
 
     resultados.forEach(p => { 
         let codTxt = p.codigo ? `[${p.codigo}] ` : '';

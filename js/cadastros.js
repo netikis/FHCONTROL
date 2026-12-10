@@ -47,12 +47,13 @@ if (!Array.isArray(window.produtosGlobais)) window.produtosGlobais = [];
        window.onclick = function(e) { if (e.target === document.getElementById('modalVisualizar')) window.fecharModal(); }
 
        window.filtrarProdutos = function() { window.termoBuscaProd = document.getElementById('buscaProduto').value.toLowerCase(); window.paginaAtualProd = 1; window.renderizarTabelaEstoque(); }
-       window.mudarPaginaProd = function(direcao) { const f = window.produtosGlobais.filter(p => p.nome.toLowerCase().includes(window.termoBuscaProd) || (p.categoria && p.categoria.toLowerCase().includes(window.termoBuscaProd)) || (p.codigo && p.codigo.toLowerCase().includes(window.termoBuscaProd))); const max = Math.ceil(f.length / window.itensPorPaginaProd); if (window.paginaAtualProd + direcao >= 1 && window.paginaAtualProd + direcao <= max) { window.paginaAtualProd += direcao; window.renderizarTabelaEstoque(); } }
+       window._produtoNaBuscaEstoque = function(p) { return window.produtoVisivelNaBuscaEstoque ? window.produtoVisivelNaBuscaEstoque(p, window.termoBuscaProd) : true; };
+       window.mudarPaginaProd = function(direcao) { const f = window.produtosGlobais.filter(window._produtoNaBuscaEstoque); const max = Math.ceil(f.length / window.itensPorPaginaProd); if (window.paginaAtualProd + direcao >= 1 && window.paginaAtualProd + direcao <= max) { window.paginaAtualProd += direcao; window.renderizarTabelaEstoque(); } }
 
        window.renderizarTabelaEstoque = function() {
            const tab = document.getElementById('tabelaEstoque'); tab.innerHTML = '';
            
-           let f = window.produtosGlobais.filter(p => p.nome.toLowerCase().includes(window.termoBuscaProd) || (p.categoria && p.categoria.toLowerCase().includes(window.termoBuscaProd)) || (p.codigo && p.codigo.toLowerCase().includes(window.termoBuscaProd)));
+           let f = window.produtosGlobais.filter(window._produtoNaBuscaEstoque);
            
            const ord = window.estoqueOrdem || { campo: 'padrao', dir: 'asc' };
            const mult = ord.dir === 'desc' ? -1 : 1;
@@ -86,9 +87,13 @@ if (!Array.isArray(window.produtosGlobais)) window.produtosGlobais = [];
                
                let ncmTxt = p.ncm || '-'; 
                
+               const codsProd = window.codigosBarrasDoProduto ? window.codigosBarrasDoProduto(p) : [p.codigo || ''].filter(Boolean);
+               const codPrincipal = codsProd[0] || p.codigo || '-';
+               const codExtras = Math.max(0, codsProd.length - 1);
+               const codTitle = codsProd.join(' | ').replace(/"/g, '&quot;') || '-';
                tr.innerHTML = `
-                <td style="text-align: center; padding: 5px;"><input type="checkbox" class="check-etiqueta" data-nome="${p.nome}" data-codigo="${p.codigo || ''}" data-venda="${p.venda}"></td>
-                <td style="font-weight:bold; color:#f1c40f; font-size:11px; overflow:hidden; text-overflow:ellipsis; padding: 5px;">${p.codigo || '-'}</td>
+                <td style="text-align: center; padding: 5px;"><input type="checkbox" class="check-etiqueta" data-nome="${p.nome}" data-codigo="${codPrincipal === '-' ? '' : codPrincipal}" data-venda="${p.venda}"></td>
+                <td style="font-weight:bold; color:#f1c40f; font-size:11px; overflow:hidden; text-overflow:ellipsis; padding: 5px;" title="${codTitle}">${codPrincipal}${codExtras ? ' <span style="color:#0056b3;">+' + codExtras + '</span>' : ''}</td>
                 <td style="font-weight:bold; max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding: 5px;" title="${p.nome}">${p.nome}</td>
                 <td style="padding: 5px;" title="${p.categoria || 'Geral'}"><span style="background-color:#f1c40f;color:#2c3e50;padding:2px 4px;border-radius:4px;font-size:10px; display:inline-block; max-width:75px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:middle;">${p.categoria || 'Geral'}</span></td>
                 <td style="font-weight:bold; font-size:14px; text-align:center; padding: 5px;">${window.formatQtdComUnidade(p.quantidade, p.unidadeMedida)}</td>
@@ -291,6 +296,77 @@ window.editandoCliId = window.editandoCliId || null;
 window.editandoProdId = window.editandoProdId || null;
 window.fotoBase64Atual = window.fotoBase64Atual || "";
 
+window._rotuloCodigoBarra = function(n) {
+    if (n === 1) return 'Primário';
+    if (n === 2) return 'Secundário';
+    if (n === 3) return 'Terciário';
+    return n + 'º código';
+};
+
+window.adicionarCampoCodigoBarra = function(valor) {
+    const lista = document.getElementById('listaCodigosBarras');
+    if (!lista) return;
+    const ordem = lista.querySelectorAll('.linha-codigo-barra').length + 1;
+    const linha = document.createElement('div');
+    linha.className = 'linha-codigo-barra';
+    const rotulo = document.createElement('span');
+    rotulo.className = 'rotulo-codigo-barra';
+    rotulo.textContent = window._rotuloCodigoBarra(ordem);
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'input-codigo-barra-extra';
+    input.placeholder = 'Bipar o código...';
+    input.value = valor || '';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn-danger btn-remover-codigo';
+    btn.title = 'Remover este código';
+    btn.textContent = '✕';
+    btn.onclick = function() {
+        linha.remove();
+        window.renumerarCodigosBarras();
+    };
+    linha.appendChild(rotulo);
+    linha.appendChild(input);
+    linha.appendChild(btn);
+    lista.appendChild(linha);
+    if (!valor) input.focus();
+};
+
+window.renumerarCodigosBarras = function() {
+    document.querySelectorAll('#listaCodigosBarras .linha-codigo-barra').forEach(function(linha, i) {
+        const rot = linha.querySelector('.rotulo-codigo-barra');
+        if (rot) rot.textContent = window._rotuloCodigoBarra(i + 1);
+    });
+};
+
+window.limparCodigosBarrasExtras = function() {
+    document.querySelectorAll('#listaCodigosBarras .linha-codigo-barra').forEach(function(linha, i) {
+        if (i > 0) linha.remove();
+    });
+};
+
+window.preencherCodigosBarrasProduto = function(p) {
+    window.limparCodigosBarrasExtras();
+    const todos = window.codigosBarrasDoProduto ? window.codigosBarrasDoProduto(p) : [];
+    const primario = document.getElementById('prodCodigo');
+    if (primario) primario.value = todos[0] || (p && p.codigo) || '';
+    todos.slice(1).forEach(function(c) { window.adicionarCampoCodigoBarra(c); });
+};
+
+window.coletarCodigosBarrasProduto = function() {
+    const vals = [];
+    function add(v) {
+        const s = String(v || '').trim();
+        if (!s) return;
+        if (!vals.some(function(x) { return x.toLowerCase() === s.toLowerCase(); })) vals.push(s);
+    }
+    const pri = document.getElementById('prodCodigo');
+    if (pri) add(pri.value);
+    document.querySelectorAll('#listaCodigosBarras .input-codigo-barra-extra').forEach(function(el) { add(el.value); });
+    return { codigo: vals[0] || '', codigosExtras: vals.slice(1) };
+};
+
 window.calcularVenda = function() {
     let c = parseFloat(document.getElementById('prodCusto').value) || 0;
     let m = parseFloat(document.getElementById('prodMargem').value) || 0;
@@ -333,9 +409,27 @@ window.calcularMargem = function() {
         e.preventDefault();
         const qEstoque = window.parseQtdEstoque(document.getElementById('prodQtd').value);
         if (isNaN(qEstoque)) return alert("Quantidade em estoque inválida. Use número inteiro ou decimal (ex.: 50 ou 3,5).");
+        const barras = window.coletarCodigosBarrasProduto();
+        const todosBarras = [barras.codigo].concat(barras.codigosExtras).filter(Boolean);
+        const outro = (window.produtosGlobais || []).find(function(prod) {
+            if (window.editandoProdId && prod.id === window.editandoProdId) return false;
+            const dele = window.codigosBarrasDoProduto ? window.codigosBarrasDoProduto(prod) : [prod.codigo || ''];
+            return todosBarras.some(function(c) {
+                return dele.some(function(d) { return String(d).trim().toLowerCase() === c.toLowerCase(); });
+            });
+        });
+        if (outro) {
+            const repetido = todosBarras.find(function(c) {
+                return (window.codigosBarrasDoProduto(outro) || []).some(function(d) { return String(d).trim().toLowerCase() === c.toLowerCase(); });
+            });
+            return alert('O código ' + (repetido || '') + ' já está no produto "' + (outro.nome || '') + '". Use outro código ou edite aquele item.');
+        }
         const d = {
             nome: document.getElementById('prodNome').value,
-            codigo: document.getElementById('prodCodigo').value,
+            codigo: barras.codigo,
+            codigo_barras: barras.codigo || null,
+            codigo_barra: barras.codigo || null,
+            codigosExtras: barras.codigosExtras.length ? barras.codigosExtras : null,
             ncm: document.getElementById('prodNcm').value,
             categoria: document.getElementById('prodCategoria').value,
             custo: window.parseMoedaBr(document.getElementById('prodCusto').value),
@@ -357,6 +451,7 @@ window.calcularMargem = function() {
         } else {
             window.meuSet(window.meuPush(window.meuRef(window.meuBanco, 'produtos')), d).then(() => {
                 document.getElementById('formProduto').reset();
+                window.limparCodigosBarrasExtras();
                 window.fotoBase64Atual = "";
                 document.getElementById('prodVenda').value = "";
                 const pu = document.getElementById('prodUnidadeMedida'); if (pu) pu.value = 'un';
@@ -417,6 +512,7 @@ window.editarProd = function(id) {
         document.getElementById('prodMargem').value = (((v - c) / c) * 100).toFixed(2);
     }
     window.fotoBase64Atual = p.foto || "";
+    window.preencherCodigosBarrasProduto(p);
     window.editandoProdId = id;
     document.getElementById('tituloProduto').innerText = "Editando Produto";
     document.getElementById('btnSalvarProd').innerText = "Atualizar Produto";
@@ -427,6 +523,7 @@ window.editarProduto = window.editarProd;
 window.cancelarEdicaoProd = function() {
     window.editandoProdId = null;
     document.getElementById('formProduto').reset();
+    window.limparCodigosBarrasExtras();
     window.fotoBase64Atual = "";
     document.getElementById('prodVenda').value = "";
     const pu = document.getElementById('prodUnidadeMedida'); if (pu) pu.value = 'un';
