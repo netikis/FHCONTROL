@@ -2368,28 +2368,21 @@ window.finalizarVenda = async function(event) {
             total: total,
             valorRecebido: exigeFechamentoPago ? valorRecebido : 0, 
             troco: troco,
-            pagamentoDinheiroRecebido: calcPag ? calcPag.dinheiroBruto : 0,
-            pagamentoPix: calcPag ? calcPag.pix : 0,
-            pagamentoCartaoDebito: calcPag ? calcPag.debito : 0,
-            pagamentoCartaoCredito: calcPag ? calcPag.credito : 0,
-            pagamentoBoleto: calcPag ? calcPag.boleto : 0,
             assinaturaBase64: originalDoc.assinaturaBase64 ? originalDoc.assinaturaBase64 : null,
             vendedor: window.usuarioLogado ? window.usuarioLogado.nome : 'Sistema',
             observacao: document.getElementById('vendaObservacao').value,
             autoLancamentoBanco: autoLancamentoBanco
         };
         window.aplicarCamposRecebimentoAoDoc(doc, statusPag, originalDoc);
-        if (exigeFechamentoPago && calcPag) {
-            const dataParc = doc.dataRecebimentoStr || dataStrDoc;
-            const tsParc = doc.timestampRecebimento || tsDoc;
-            doc.recebimentosParciais = window.montarRecebimentosParciaisVenda(calcPag, dataParc, tsParc);
-            doc.valorRecebidoParcial = calcPag.somaLiquida;
-            doc.saldoDevedor = 0;
-        } else {
-            doc.recebimentosParciais = null;
-            doc.valorRecebidoParcial = null;
-            doc.saldoDevedor = null;
-        }
+        const decisaoReceb = window.aplicarRecebimentosSalvosVenda(doc, idNotaEditada ? originalDoc : null, {
+            exigeFechamentoPago: exigeFechamentoPago,
+            calcPag: calcPag,
+            statusPagamento: statusPag,
+            tipoDoc: tipoDocSelecionado,
+            editando: !!idNotaEditada,
+            dataParc: doc.dataRecebimentoStr || dataStrDoc,
+            tsParc: doc.timestampRecebimento || tsDoc
+        });
 
         if (idNotaEditada) { 
             await set(ref(dbBanco, 'caixa/' + idNotaEditada), doc); 
@@ -2398,13 +2391,11 @@ window.finalizarVenda = async function(event) {
         }
 
         if (tipoDocSelecionado === 'VENDA') {
-            const originalPago = originalDoc && (originalDoc.statusPagamento || 'PAGO') === 'PAGO';
-            const originalVenda = originalDoc && (originalDoc.tipo === 'VENDA' || originalDoc.tipo === 'VD');
-            if (idNotaEditada && originalVenda && (originalPago || (window._docTemCamposPagamentoDividido && window._docTemCamposPagamentoDividido(originalDoc)))) {
+            if (decisaoReceb && decisaoReceb.reverterGaveta) {
                 window._reverterRecebimentosGavetaDoc(originalDoc);
             }
-            if (statusPag === 'PAGO' && calcPag && calcPag.dinheiroLiquido > 0.009) {
-                window.registrarMovimentoCaixa('entrada', calcPag.dinheiroLiquido);
+            if (decisaoReceb && decisaoReceb.lancarGaveta > 0.009) {
+                window.registrarMovimentoCaixa('entrada', decisaoReceb.lancarGaveta);
             }
 
             for (let item of itensCongelados) {

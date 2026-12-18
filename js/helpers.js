@@ -681,8 +681,74 @@ window.montarRecebimentosParciaisVenda = function (calc, dataStr, timestamp) {
 window._docTemCamposPagamentoDividido = function (doc) {
     if (!doc) return false;
     return window.CAMPOS_PAGAMENTO_VENDA.some(function (c) {
-        return doc[c.id] != null && doc[c.id] !== '';
+        return (parseFloat(doc[c.id]) || 0) > 0.009;
     });
+};
+
+window._limparCamposPagamentoDivididoDoc = function (doc) {
+    if (!doc) return doc;
+    window.CAMPOS_PAGAMENTO_VENDA.forEach(function (c) {
+        delete doc[c.id];
+    });
+    return doc;
+};
+
+// Decide parcelas, saldo e se a gaveta deve ser revertida ao salvar a venda.
+// Nota pendente com recebimento parcial continua pendente: preserva o que já foi recebido.
+window.decidirGravacaoRecebimentoVenda = function (originalDoc, opts) {
+    opts = opts || {};
+    const exigeFechamentoPago = !!opts.exigeFechamentoPago;
+    const calcPag = opts.calcPag || null;
+    const statusPag = opts.statusPagamento || 'PENDENTE';
+    const tipoDoc = opts.tipoDoc || 'VENDA';
+    const editando = !!opts.editando;
+    const parciaisOriginais = window._listaRecebimentosParciais(originalDoc);
+    const originalPendente = !!originalDoc && (originalDoc.statusPagamento || 'PAGO') !== 'PAGO';
+    const preservarParciais = !exigeFechamentoPago && originalPendente && parciaisOriginais.length > 0;
+    const originalVenda = !!originalDoc && (originalDoc.tipo === 'VENDA' || originalDoc.tipo === 'VD');
+    const reverterGaveta = editando && originalVenda && tipoDoc === 'VENDA' && !preservarParciais;
+    const lancarGaveta = tipoDoc === 'VENDA' && statusPag === 'PAGO' && calcPag && calcPag.dinheiroLiquido > 0.009
+        ? calcPag.dinheiroLiquido
+        : 0;
+    return {
+        preservarParciais: preservarParciais,
+        reverterGaveta: reverterGaveta,
+        lancarGaveta: lancarGaveta,
+        gravarCamposPagamento: exigeFechamentoPago
+    };
+};
+
+window.aplicarRecebimentosSalvosVenda = function (doc, originalDoc, opts) {
+    opts = opts || {};
+    const decisao = window.decidirGravacaoRecebimentoVenda(originalDoc, opts);
+    if (opts.exigeFechamentoPago && opts.calcPag) {
+        const dataParc = opts.dataParc;
+        const tsParc = opts.tsParc;
+        doc.recebimentosParciais = window.montarRecebimentosParciaisVenda(opts.calcPag, dataParc, tsParc);
+        doc.valorRecebidoParcial = opts.calcPag.somaLiquida;
+        doc.saldoDevedor = 0;
+        window.CAMPOS_PAGAMENTO_VENDA.forEach(function (c) {
+            const mapa = { dinheiro: opts.calcPag.dinheiroBruto, pix: opts.calcPag.pix, debito: opts.calcPag.debito, credito: opts.calcPag.credito, boleto: opts.calcPag.boleto };
+            doc[c.id] = mapa[c.chave];
+        });
+        return decisao;
+    }
+    window._limparCamposPagamentoDivididoDoc(doc);
+    if (decisao.preservarParciais) {
+        doc.recebimentosParciais = originalDoc.recebimentosParciais;
+        const recebido = originalDoc.valorRecebidoParcial != null
+            ? originalDoc.valorRecebidoParcial
+            : window._totalRecebidoDoc(originalDoc);
+        doc.valorRecebidoParcial = recebido;
+        doc.saldoDevedor = originalDoc.saldoDevedor != null
+            ? originalDoc.saldoDevedor
+            : Math.max(0, (parseFloat(doc.total) || 0) - (parseFloat(recebido) || 0));
+        return decisao;
+    }
+    doc.recebimentosParciais = null;
+    doc.valorRecebidoParcial = null;
+    doc.saldoDevedor = null;
+    return decisao;
 };
 
 window.lerValoresPagamentoVenda = function () {
