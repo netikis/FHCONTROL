@@ -28,6 +28,36 @@ window._coletarItensRelatorio = function(filtro, mesAno) {
     dadosCaixa.forEach(v => {
         let status = v.statusPagamento || 'PAGO';
         if (v.tipo === 'ORCAMENTO' || v.tipo === 'FECHAMENTO') return; // Ignora simulações e fechamentos de tela
+        const parciaisRel = (v.tipo !== 'DESPESA' && window._listaRecebimentosParciais) ? window._listaRecebimentosParciais(v) : [];
+        if (parciaisRel.length) {
+            parciaisRel.forEach(function(p) {
+                const formaP = p.formaPagamento || 'Dinheiro';
+                itens.push({
+                    data: window.dataEfetivaCaixaDia(v),
+                    doc: v.os || '-',
+                    tipo: v.tipo,
+                    descricao: v.clienteNome,
+                    forma: formaP,
+                    valor: parseFloat(p.valor) || 0,
+                    natureza: 'ENTRADA',
+                    canal: window.formaPagamentoEhDigital(formaP) ? 'banco' : 'balcao'
+                });
+            });
+            const saldoRel = window._saldoDevedorDoc ? window._saldoDevedorDoc(v) : 0;
+            if (saldoRel > 0.009) {
+                itens.push({
+                    data: window.dataEfetivaCaixaDia(v),
+                    doc: v.os || '-',
+                    tipo: v.tipo,
+                    descricao: v.clienteNome,
+                    forma: v.formaPagamento || 'Dinheiro',
+                    valor: saldoRel,
+                    natureza: 'PENDENTE',
+                    canal: 'balcao'
+                });
+            }
+            return;
+        }
         itens.push({
             data: window.dataEfetivaCaixaDia(v),
             doc: v.os || '-',

@@ -414,7 +414,9 @@
 
     // --- LÓGICA DE EXIBIÇÃO DO TROCO NO CUPOM ---
     let htmlTroco = '';
-    if (doc.valorRecebido && doc.troco > 0) {
+    const parcelasCupom = window._listaRecebimentosParciais ? window._listaRecebimentosParciais(doc) : [];
+    const trocoJaNaNota = parcelasCupom.length > 0 && window._docTemCamposPagamentoDividido && window._docTemCamposPagamentoDividido(doc);
+    if (!trocoJaNaNota && doc.valorRecebido && doc.troco > 0) {
         htmlTroco = `
             <div style="text-align:right; font-size:12px; margin-top: 5px;">Valor Recebido: R$ ${doc.valorRecebido.toFixed(2)}</div>
             <div style="text-align:right; font-size:12px; color: #333; font-weight: bold;">Troco: R$ ${doc.troco.toFixed(2)}</div>

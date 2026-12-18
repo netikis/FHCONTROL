@@ -89,7 +89,7 @@
         const st = v.statusPagamento || 'PAGO';
         let onde = '';
         if (st === 'PAGO' && (v.tipo === 'VENDA' || v.tipo === 'ORDEM DE SERVIÇO' || v.tipo === 'VD')) {
-            onde = window.formaPagamentoEhDigital(v.formaPagamento) ? ' · 📍 Banco' : ' · 📍 Balcão';
+            onde = ' · 📍 ' + (window._rotuloOndePagamentoDoc ? window._rotuloOndePagamentoDoc(v) : (window.formaPagamentoEhDigital(v.formaPagamento) ? 'Banco' : 'Balcão'));
         } else if (st === 'PENDENTE') {
             onde = ' · 📍 Pendentes';
         }

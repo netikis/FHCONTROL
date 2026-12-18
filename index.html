@@ -470,22 +470,37 @@
             
             <div class="col">
                 <label style="color: #ffffff;">Status Pgto</label>
-                <select id="vendaStatusPag" onchange="if(window.atualizarResumoStatusVenda) window.atualizarResumoStatusVenda()" style="font-weight: bold; background-color: #2c3e50; color: #f1c40f; border: 1px solid #ffffff;">
+                <select id="vendaStatusPag" onchange="if(window.calcularTotalComDesconto) window.calcularTotalComDesconto(); else if(window.atualizarResumoStatusVenda) window.atualizarResumoStatusVenda()" style="font-weight: bold; background-color: #2c3e50; color: #f1c40f; border: 1px solid #ffffff;">
                     <option value="PAGO" selected>✅ PAGO</option>
                     <option value="PENDENTE">❌ NÃO PAGO</option>
                 </select>
                 <div id="vendaStatusResumo" class="badge-status-venda" style="margin-top:8px;background:#27ae60;">PAGO - DINHEIRO</div>
             </div>
             
-            <div class="col">
-                <label style="color: #ffffff;">Forma de Pagamento</label>
-                <select id="vendaPagamento" onchange="if(window.atualizarResumoStatusVenda) window.atualizarResumoStatusVenda()" style="font-weight: bold; background-color: #2c3e50; color: #ffffff; border: 1px solid #ffffff;">
-                    <option value="Dinheiro">💵 Dinheiro</option>
-                    <option value="Cartão de Débito">💳 Débito</option>
-                    <option value="Cartão de Crédito">💳 Crédito</option>
-                    <option value="PIX">🌀 PIX</option>
-                    <option value="Boleto">📑 Boleto</option>
-                </select>
+            <div class="col" style="flex: 1.8;">
+                <label style="color: #ffffff;">Pagamento (vazio = 0)</label>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                    <div>
+                        <label style="color:#ffffff; font-size:11px;">Dinheiro recebido</label>
+                        <input type="number" id="pagamentoDinheiroRecebido" step="0.01" min="0" placeholder="0,00" oninput="calcularTotalComDesconto()" style="font-weight:bold;">
+                    </div>
+                    <div>
+                        <label style="color:#ffffff; font-size:11px;">PIX</label>
+                        <input type="number" id="pagamentoPix" step="0.01" min="0" placeholder="0,00" oninput="calcularTotalComDesconto()" style="font-weight:bold;">
+                    </div>
+                    <div>
+                        <label style="color:#ffffff; font-size:11px;">Cartão de Débito</label>
+                        <input type="number" id="pagamentoCartaoDebito" step="0.01" min="0" placeholder="0,00" oninput="calcularTotalComDesconto()" style="font-weight:bold;">
+                    </div>
+                    <div>
+                        <label style="color:#ffffff; font-size:11px;">Cartão de Crédito</label>
+                        <input type="number" id="pagamentoCartaoCredito" step="0.01" min="0" placeholder="0,00" oninput="calcularTotalComDesconto()" style="font-weight:bold;">
+                    </div>
+                    <div>
+                        <label style="color:#ffffff; font-size:11px;">Boleto</label>
+                        <input type="number" id="pagamentoBoleto" step="0.01" min="0" placeholder="0,00" oninput="calcularTotalComDesconto()" style="font-weight:bold;">
+                    </div>
+                </div>
             </div>
             
             <div class="col" style="flex: 1.2;">
@@ -573,12 +588,9 @@
             <p style="font-size: 13px; color: #1a252f; font-weight: 600; margin: 0 0 10px 0; line-height: 1.45;">Preencha uma linha e outra aparece. Informe se o desconto é em R$, em % ou em um produto (nome + valor).</p>
             <div id="vendaListaDescontos"></div>
             <div class="row" style="align-items: center; margin-top: 12px; border-top: 1px solid #c4a035; padding-top: 10px;">
-                <div class="col" style="flex: 1;">
-                    <label style="color: #0d2a4a;">Valor Recebido (R$)</label>
-                    <input type="number" id="vendaValorRecebido" step="0.01" placeholder="Dinheiro dado pelo cliente..." oninput="calcularTotalComDesconto()">
-                </div>
-                <div class="col" style="text-align: left;">
-                    <div style="font-size: 16px; color: #0d2a4a; font-weight: bold;" id="vendaTrocoTxt">Troco: R$ 0,00</div>
+                <div class="col" style="flex: 1.4; text-align: left;">
+                    <div id="vendaResumoPagamento" style="font-size: 13px; color: #0d2a4a; font-weight: 700; line-height: 1.45;">Total da venda: R$ 0,00<br>Soma recebida líquida: R$ 0,00<br>Falta receber: R$ 0,00</div>
+                    <div style="font-size: 16px; color: #0d2a4a; font-weight: bold; margin-top: 4px;" id="vendaTrocoTxt">Troco: R$ 0,00</div>
                 </div>
                 <div class="col" style="text-align: right;">
                     <div style="font-size: 13px; color: #1a252f; font-weight: 600;">Subtotal: <span id="vendaSubtotalTxt">R$ 0,00</span></div>
@@ -800,13 +812,13 @@
 </div>
 
 <script src="js/logo-fh.js"></script>
-<script src="js/helpers.js?v=20261209a"></script>
-<script src="js/caixa.js?v=20261208b"></script>
+<script src="js/helpers.js?v=20261218a"></script>
+<script src="js/caixa.js?v=20261218a"></script>
 <script src="js/pendentes.js"></script>
-<script src="js/relatorios.js?v=20261130b"></script>
-<script src="js/documentos.js?v=20261130b"></script>
+<script src="js/relatorios.js?v=20261218a"></script>
+<script src="js/documentos.js?v=20261218a"></script>
 <script src="js/cadastros.js?v=20261209a"></script>
-<script src="js/registro.js"></script>
+<script src="js/registro.js?v=20261218a"></script>
 <script src="js/banco.js"></script>
 <script src="js/config.js?v=20261208a"></script>
 
@@ -1671,7 +1683,7 @@ window.excluirTodosProdutos = async function() {
 
        document.getElementById('vendaStatusPag').value = 'PAGO';
        document.getElementById('osStatusPag').value = 'PENDENTE';
-       document.getElementById('vendaPagamento').value = 'Dinheiro';
+       if (window.limparCamposPagamentoVenda) window.limparCamposPagamentoVenda();
        if (window.atualizarResumoStatusVenda) window.atualizarResumoStatusVenda();
        document.getElementById('osPagamento').value = 'Dinheiro';
        if (document.getElementById('vendaDataEmissao')) document.getElementById('vendaDataEmissao').valueAsDate = new Date();
@@ -2240,15 +2252,8 @@ window.addAoCarrinhoVenda_Estoque = function() {
     }
     document.getElementById('vendaTotalFinalTxt').innerText = `TOTAL: R$ ${totalFinal.toFixed(2)}`;
 
-    // --- MÁGICA DO TROCO ---
-    const recebido = parseFloat(document.getElementById('vendaValorRecebido').value) || 0;
-    let troco = recebido - totalFinal;
-    
-    if (recebido > 0 && troco > 0) {
-        document.getElementById('vendaTrocoTxt').innerText = `Troco: R$ ${troco.toFixed(2)}`;
-    } else {
-        document.getElementById('vendaTrocoTxt').innerText = `Troco: R$ 0,00`;
-    }
+    if (window.atualizarPreviewPagamentoVenda) window.atualizarPreviewPagamentoVenda(totalFinal);
+    else if (window.atualizarResumoStatusVenda) window.atualizarResumoStatusVenda();
 };
        
        window.removerDoCarrinhoVenda = function(idx) { carrinhoVenda.splice(idx, 1); window.atualizarCarrinhoVenda(); }
@@ -2266,7 +2271,6 @@ window.finalizarVenda = async function(event) {
     const v = document.getElementById('vendaVencimento').value;
     const n = document.getElementById('vendaClienteBusca').value;
     const statusPag = document.getElementById('vendaStatusPag').value;
-    const formaPag = document.getElementById('vendaPagamento').value;
     const tipoDocSelecionado = document.getElementById('vendaTipoDoc').value;
 
     if (!n || typeof carrinhoVenda === 'undefined' || carrinhoVenda.length === 0) return alert("Preencha o Cliente e coloque itens no carrinho.");
@@ -2277,9 +2281,19 @@ window.finalizarVenda = async function(event) {
 
     const totalText = document.getElementById('vendaTotalFinalTxt').innerText.replace('TOTAL: R$ ', '');
     const total = parseFloat(totalText) || 0;
-    const valorRecebido = document.getElementById('vendaValorRecebido') ? (parseFloat(document.getElementById('vendaValorRecebido').value) || 0) : 0;
-    let troco = valorRecebido - total;
-    troco = troco > 0 ? troco : 0;
+    const calcPag = window.calcularPagamentoDividido
+        ? window.calcularPagamentoDividido(window.lerValoresPagamentoVenda(), total)
+        : null;
+    const exigeFechamentoPago = tipoDocSelecionado !== 'ORCAMENTO' && statusPag === 'PAGO';
+    if (exigeFechamentoPago) {
+        if (!calcPag || !calcPag.ok) {
+            return alert((calcPag && calcPag.erro) ? calcPag.erro : 'Informe os valores de pagamento para fechar o total da venda.');
+        }
+    } else if (calcPag && calcPag.bloqueio === 'invalido') {
+        return alert(calcPag.erro);
+    }
+    const valorRecebido = calcPag ? calcPag.dinheiroBruto : 0;
+    const troco = (exigeFechamentoPago && calcPag) ? calcPag.troco : 0;
 
     const idNotaEditada = sessionStorage.getItem('idNotaEditando') || window.editandoDocId || null;
     const btnEdVenda = document.getElementById('btnCancelarEdicaoVenda');
@@ -2326,10 +2340,10 @@ window.finalizarVenda = async function(event) {
             }
         }
 
-        const isDigital = window.formaPagamentoEhDigital(formaPag);
-        // Vendas digitais (PIX/Cartão/Boleto) já aparecem no módulo Banco via `caixaGlobal`.
+        // PIX/cartão/boleto já aparecem no módulo Banco via `caixaGlobal` / recebimentosParciais.
         // Não lançar automaticamente no extrato do banco, senão duplica (entrada/estorno).
         const autoLancamentoBanco = false;
+        const formaPag = (calcPag && calcPag.formaPagamento) ? calcPag.formaPagamento : (originalDoc.formaPagamento || '');
 
         const dataEmInput = document.getElementById('vendaDataEmissao') ? document.getElementById('vendaDataEmissao').value : '';
         const dataStrDoc = window._dataInputParaDataStrBr(dataEmInput, idNotaEditada ? originalDoc.dataStr : null);
@@ -2352,14 +2366,30 @@ window.finalizarVenda = async function(event) {
             descontos: descontosVenda,
             descontoTotal: descontoTotalVenda,
             total: total,
-            valorRecebido: valorRecebido, 
+            valorRecebido: exigeFechamentoPago ? valorRecebido : 0, 
             troco: troco,
+            pagamentoDinheiroRecebido: calcPag ? calcPag.dinheiroBruto : 0,
+            pagamentoPix: calcPag ? calcPag.pix : 0,
+            pagamentoCartaoDebito: calcPag ? calcPag.debito : 0,
+            pagamentoCartaoCredito: calcPag ? calcPag.credito : 0,
+            pagamentoBoleto: calcPag ? calcPag.boleto : 0,
             assinaturaBase64: originalDoc.assinaturaBase64 ? originalDoc.assinaturaBase64 : null,
             vendedor: window.usuarioLogado ? window.usuarioLogado.nome : 'Sistema',
             observacao: document.getElementById('vendaObservacao').value,
             autoLancamentoBanco: autoLancamentoBanco
         };
         window.aplicarCamposRecebimentoAoDoc(doc, statusPag, originalDoc);
+        if (exigeFechamentoPago && calcPag) {
+            const dataParc = doc.dataRecebimentoStr || dataStrDoc;
+            const tsParc = doc.timestampRecebimento || tsDoc;
+            doc.recebimentosParciais = window.montarRecebimentosParciaisVenda(calcPag, dataParc, tsParc);
+            doc.valorRecebidoParcial = calcPag.somaLiquida;
+            doc.saldoDevedor = 0;
+        } else {
+            doc.recebimentosParciais = null;
+            doc.valorRecebidoParcial = null;
+            doc.saldoDevedor = null;
+        }
 
         if (idNotaEditada) { 
             await set(ref(dbBanco, 'caixa/' + idNotaEditada), doc); 
@@ -2368,17 +2398,13 @@ window.finalizarVenda = async function(event) {
         }
 
         if (tipoDocSelecionado === 'VENDA') {
-            const isDigNew = isDigital;
-            const isDigOld = (idNotaEditada && originalDoc) ? window.formaPagamentoEhDigital(originalDoc.formaPagamento) : false;
-            if (idNotaEditada && originalDoc) {
-                const statusAntigo = originalDoc.statusPagamento || 'PAGO';
-                const valorAntigo = parseFloat(originalDoc.total) || 0;
-                if (statusAntigo === 'PAGO' && !isDigOld) {
-                    window.registrarMovimentoCaixa('entrada', -valorAntigo);
-                }
+            const originalPago = originalDoc && (originalDoc.statusPagamento || 'PAGO') === 'PAGO';
+            const originalVenda = originalDoc && (originalDoc.tipo === 'VENDA' || originalDoc.tipo === 'VD');
+            if (idNotaEditada && originalVenda && (originalPago || (window._docTemCamposPagamentoDividido && window._docTemCamposPagamentoDividido(originalDoc)))) {
+                window._reverterRecebimentosGavetaDoc(originalDoc);
             }
-            if (statusPag === 'PAGO' && !isDigNew) {
-                window.registrarMovimentoCaixa('entrada', total);
+            if (statusPag === 'PAGO' && calcPag && calcPag.dinheiroLiquido > 0.009) {
+                window.registrarMovimentoCaixa('entrada', calcPag.dinheiroLiquido);
             }
 
             for (let item of itensCongelados) {
@@ -2401,9 +2427,8 @@ window.finalizarVenda = async function(event) {
         document.getElementById('vendaClienteBusca').value = '';
         document.getElementById('vendaObservacao').value = '';
         document.getElementById('vendaStatusPag').value = 'PAGO';
-        document.getElementById('vendaPagamento').value = 'Dinheiro';
-        if(document.getElementById('vendaValorRecebido')) document.getElementById('vendaValorRecebido').value = '';
-        if(document.getElementById('vendaTrocoTxt')) document.getElementById('vendaTrocoTxt').innerText = 'Troco: R$ 0,00';
+        if (window.limparCamposPagamentoVenda) window.limparCamposPagamentoVenda();
+        if (window.calcularTotalComDesconto) window.calcularTotalComDesconto();
         window.carregarSelectsGerais(); window.gerarProximoNumeroDoc('vendaOS', 1000, 'VENDA');
 
         window.editandoDocId = null;
@@ -3046,7 +3071,8 @@ window.atualizarResumoPagamentosHoje = function() {
         }
     });
 
-    window.dadosGraficoHoje = resumo; 
+    window.dadosGraficoHoje = resumo;
+    window.dadosGraficoHojeDigital = resumoDigital;
 
     let tbody = document.getElementById('tabelaResumoPgto');
     if(!tbody) return;
@@ -3093,12 +3119,21 @@ window.atualizarResumoPagamentosHoje = function() {
 
            let labels = [];
            let data = [];
-           let bgColors = ['#27ae60', '#3498db', '#f1c40f', '#e67e22', '#9b59b6'];
+           let bgColors = ['#27ae60', '#3498db', '#f1c40f', '#e67e22', '#9b59b6', '#1abc9c', '#e74c3c', '#34495e'];
 
            if (window.dadosGraficoHoje) {
                Object.keys(window.dadosGraficoHoje).forEach(forma => {
                    let valor = window.dadosGraficoHoje[forma].total;
                    if(valor > 0) { 
+                       labels.push(forma);
+                       data.push(valor);
+                   }
+               });
+           }
+           if (window.dadosGraficoHojeDigital) {
+               Object.keys(window.dadosGraficoHojeDigital).forEach(forma => {
+                   let valor = window.dadosGraficoHojeDigital[forma].total;
+                   if(valor > 0) {
                        labels.push(forma);
                        data.push(valor);
                    }
@@ -3165,9 +3200,7 @@ window.editarDocumentoCaixa = function(id) {
             document.getElementById('vendaVencimento').value = doc.vencimento || '';
             document.getElementById('vendaClienteBusca').value = doc.clienteNome || '';
             document.getElementById('vendaStatusPag').value = doc.statusPagamento || 'PAGO';
-            if (doc.formaPagamento && document.getElementById('vendaPagamento')) {
-                document.getElementById('vendaPagamento').value = doc.formaPagamento;
-            }
+            if (window.preencherCamposPagamentoVenda) window.preencherCamposPagamentoVenda(doc);
             if (window.atualizarResumoStatusVenda) window.atualizarResumoStatusVenda();
             document.getElementById('vendaObservacao').value = doc.observacao || '';
             
@@ -3471,7 +3504,7 @@ if (window._garantirLibsPdf && !window._libsPdfProntas()) {
 
 </script>
 
-<script src="js/assistente.js"></script>
+<script src="js/assistente.js?v=20261218a"></script>
 <!-- Módulo Despesas: js/despesas.js (localStorage, alertas de vencimento) -->
 <script src="js/despesas.js"></script>
 

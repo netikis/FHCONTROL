@@ -355,10 +355,6 @@ window.limparFormDescontos = function(prefixo) {
         window['_descontoDocNum_' + prefixo] = numEl ? String(numEl.value || '') : '';
         window.renderFormDescontos(prefixo);
         if (prefixo === 'venda') {
-            const rec = document.getElementById('vendaValorRecebido');
-            if (rec) rec.value = '';
-            const troco = document.getElementById('vendaTrocoTxt');
-            if (troco) troco.innerText = 'Troco: R$ 0,00';
             const descTxt = document.getElementById('vendaDescontoTxt');
             if (descTxt) { descTxt.innerText = 'Descontos: R$ 0,00'; descTxt.style.display = 'none'; }
             if (window.calcularTotalComDesconto) window.calcularTotalComDesconto();
@@ -573,6 +569,230 @@ window._recebimentoContaGaveta = function (formaPag) {
     const f = String(formaPag || '').trim();
     if (!f) return false;
     return !window.formaPagamentoEhDigital(f);
+};
+
+window._arredondarMoedaPagamento = function (n) {
+    const x = Number(n);
+    if (!isFinite(x)) return 0;
+    return Math.round(x * 100) / 100;
+};
+
+window._lerNumeroPagamento = function (valor) {
+    if (valor == null || valor === '') return 0;
+    if (typeof valor === 'number') return isFinite(valor) ? valor : NaN;
+    const s = String(valor).trim().replace(/\s/g, '').replace(',', '.');
+    if (!s) return 0;
+    const n = Number(s);
+    return isFinite(n) ? n : NaN;
+};
+
+window.CAMPOS_PAGAMENTO_VENDA = [
+    { id: 'pagamentoDinheiroRecebido', chave: 'dinheiro', forma: 'Dinheiro' },
+    { id: 'pagamentoPix', chave: 'pix', forma: 'PIX' },
+    { id: 'pagamentoCartaoDebito', chave: 'debito', forma: 'Cartão de Débito' },
+    { id: 'pagamentoCartaoCredito', chave: 'credito', forma: 'Cartão de Crédito' },
+    { id: 'pagamentoBoleto', chave: 'boleto', forma: 'Boleto' }
+];
+
+window._fmtMoedaPagamento = function (n) {
+    return 'R$ ' + window._arredondarMoedaPagamento(n).toFixed(2).replace('.', ',');
+};
+
+// Troco só sai do dinheiro. Excesso de PIX/cartão/boleto não vira troco.
+window.calcularPagamentoDividido = function (valores, total) {
+    valores = valores || {};
+    const lidos = { dinheiro: 0, pix: 0, debito: 0, credito: 0, boleto: 0 };
+    let invalido = false;
+    Object.keys(lidos).forEach(function (k) {
+        const n = window._lerNumeroPagamento(valores[k]);
+        if (!isFinite(n) || n < 0) invalido = true;
+        lidos[k] = window._arredondarMoedaPagamento(isFinite(n) && n > 0 ? n : 0);
+    });
+    const tot = window._arredondarMoedaPagamento(Math.max(0, Number(total) || 0));
+    const dinheiroBruto = lidos.dinheiro;
+    const digital = window._arredondarMoedaPagamento(lidos.pix + lidos.debito + lidos.credito + lidos.boleto);
+    const somaBruta = window._arredondarMoedaPagamento(dinheiroBruto + digital);
+    const excesso = window._arredondarMoedaPagamento(somaBruta - tot);
+    let bloqueio = null;
+    let erro = '';
+    let troco = 0;
+    if (invalido) {
+        bloqueio = 'invalido';
+        erro = 'Informe valores de pagamento válidos, sem números negativos.';
+    } else if (excesso > dinheiroBruto + 0.009) {
+        bloqueio = 'excesso_digital';
+        const fora = window._arredondarMoedaPagamento(Math.max(0, excesso - dinheiroBruto));
+        erro = 'PIX, cartão ou boleto passaram do total. Esse excesso não vira troco. Corrija os valores (excesso de ' + window._fmtMoedaPagamento(fora) + ').';
+    } else if (excesso > 0.009) {
+        troco = window._arredondarMoedaPagamento(Math.min(excesso, dinheiroBruto));
+    }
+    const dinheiroLiquido = window._arredondarMoedaPagamento(Math.max(0, dinheiroBruto - troco));
+    const somaLiquida = window._arredondarMoedaPagamento(dinheiroLiquido + digital);
+    const falta = window._arredondarMoedaPagamento(Math.max(0, tot - somaLiquida));
+    const formas = [];
+    if (dinheiroLiquido > 0.009) formas.push('Dinheiro');
+    if (lidos.pix > 0.009) formas.push('PIX');
+    if (lidos.debito > 0.009) formas.push('Cartão de Débito');
+    if (lidos.credito > 0.009) formas.push('Cartão de Crédito');
+    if (lidos.boleto > 0.009) formas.push('Boleto');
+    if (!bloqueio && falta > 0.009) {
+        erro = 'Faltam ' + window._fmtMoedaPagamento(falta) + ' para fechar o total da venda.';
+    } else if (!bloqueio && somaLiquida > tot + 0.009) {
+        bloqueio = 'sobra';
+        erro = 'A soma recebida passou do total fora do dinheiro. Corrija os valores.';
+    }
+    const ok = !bloqueio && falta <= 0.009 && somaLiquida <= tot + 0.009;
+    return {
+        ok: ok,
+        invalido: invalido,
+        bloqueio: bloqueio,
+        erro: erro,
+        total: tot,
+        dinheiroBruto: dinheiroBruto,
+        pix: lidos.pix,
+        debito: lidos.debito,
+        credito: lidos.credito,
+        boleto: lidos.boleto,
+        troco: troco,
+        dinheiroLiquido: dinheiroLiquido,
+        somaBruta: somaBruta,
+        somaLiquida: somaLiquida,
+        falta: falta,
+        formas: formas,
+        formaPagamento: formas.length <= 1 ? (formas[0] || '') : formas.join(' + ')
+    };
+};
+
+window.montarRecebimentosParciaisVenda = function (calc, dataStr, timestamp) {
+    const parcelas = [];
+    const add = function (forma, valor) {
+        const v = window._arredondarMoedaPagamento(valor);
+        if (v > 0.009) parcelas.push({ formaPagamento: forma, valor: v, dataStr: dataStr, timestamp: timestamp });
+    };
+    if (!calc) return parcelas;
+    add('Dinheiro', calc.dinheiroLiquido);
+    add('PIX', calc.pix);
+    add('Cartão de Débito', calc.debito);
+    add('Cartão de Crédito', calc.credito);
+    add('Boleto', calc.boleto);
+    return parcelas;
+};
+
+window._docTemCamposPagamentoDividido = function (doc) {
+    if (!doc) return false;
+    return window.CAMPOS_PAGAMENTO_VENDA.some(function (c) {
+        return doc[c.id] != null && doc[c.id] !== '';
+    });
+};
+
+window.lerValoresPagamentoVenda = function () {
+    const out = { dinheiro: '', pix: '', debito: '', credito: '', boleto: '' };
+    window.CAMPOS_PAGAMENTO_VENDA.forEach(function (c) {
+        const el = document.getElementById(c.id);
+        out[c.chave] = el ? el.value : '';
+    });
+    return out;
+};
+
+window._formasPagamentoDigitadasVenda = function () {
+    const calc = window.calcularPagamentoDividido(window.lerValoresPagamentoVenda(), 0);
+    const formas = [];
+    if (calc.dinheiroBruto > 0.009) formas.push('Dinheiro');
+    if (calc.pix > 0.009) formas.push('PIX');
+    if (calc.debito > 0.009) formas.push('Cartão de Débito');
+    if (calc.credito > 0.009) formas.push('Cartão de Crédito');
+    if (calc.boleto > 0.009) formas.push('Boleto');
+    return formas;
+};
+
+window.limparCamposPagamentoVenda = function () {
+    window.CAMPOS_PAGAMENTO_VENDA.forEach(function (c) {
+        const el = document.getElementById(c.id);
+        if (el) el.value = '';
+    });
+};
+
+window._definirCampoPagamentoVenda = function (id, valor) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const n = window._arredondarMoedaPagamento(valor);
+    el.value = n > 0.009 ? n.toFixed(2) : '';
+};
+
+window._chaveFormaPagamentoVenda = function (forma) {
+    const f = String(forma || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (f.indexOf('pix') !== -1) return 'pix';
+    if (f.indexOf('boleto') !== -1) return 'boleto';
+    if (f.indexOf('debito') !== -1) return 'debito';
+    if (f.indexOf('credito') !== -1) return 'credito';
+    return 'dinheiro';
+};
+
+window.preencherCamposPagamentoVenda = function (doc) {
+    window.limparCamposPagamentoVenda();
+    if (!doc) return;
+    if (window._docTemCamposPagamentoDividido(doc)) {
+        window.CAMPOS_PAGAMENTO_VENDA.forEach(function (c) {
+            window._definirCampoPagamentoVenda(c.id, doc[c.id]);
+        });
+        return;
+    }
+    const parciais = window._listaRecebimentosParciais ? window._listaRecebimentosParciais(doc) : [];
+    if (parciais.length) {
+        const soma = { dinheiro: 0, pix: 0, debito: 0, credito: 0, boleto: 0 };
+        parciais.forEach(function (p) {
+            const chave = window._chaveFormaPagamentoVenda(p.formaPagamento);
+            soma[chave] = window._arredondarMoedaPagamento(soma[chave] + (parseFloat(p.valor) || 0));
+        });
+        const bruto = parseFloat(doc.pagamentoDinheiroRecebido != null ? doc.pagamentoDinheiroRecebido : doc.valorRecebido) || 0;
+        if (bruto > soma.dinheiro) soma.dinheiro = window._arredondarMoedaPagamento(bruto);
+        window.CAMPOS_PAGAMENTO_VENDA.forEach(function (c) {
+            window._definirCampoPagamentoVenda(c.id, soma[c.chave]);
+        });
+        return;
+    }
+    const total = parseFloat(doc.total) || 0;
+    const forma = String(doc.formaPagamento || 'Dinheiro');
+    const chave = window._chaveFormaPagamentoVenda(forma);
+    let valor = total;
+    if (chave === 'dinheiro') {
+        const bruto = parseFloat(doc.valorRecebido) || 0;
+        if (bruto > 0.009) valor = bruto;
+    }
+    const campo = window.CAMPOS_PAGAMENTO_VENDA.find(function (c) { return c.chave === chave; });
+    if (campo) window._definirCampoPagamentoVenda(campo.id, valor);
+};
+
+window.atualizarPreviewPagamentoVenda = function (total) {
+    const calc = window.calcularPagamentoDividido(window.lerValoresPagamentoVenda(), total);
+    const box = document.getElementById('vendaResumoPagamento');
+    const trocoEl = document.getElementById('vendaTrocoTxt');
+    let situacao = 'Falta receber: ' + window._fmtMoedaPagamento(calc.falta);
+    let cor = '#a94442';
+    if (calc.bloqueio === 'excesso_digital' || calc.bloqueio === 'sobra' || calc.bloqueio === 'invalido') {
+        situacao = calc.erro;
+        cor = '#a94442';
+    } else if (calc.falta <= 0.009) {
+        situacao = calc.troco > 0.009 ? ('Troco dado: ' + window._fmtMoedaPagamento(calc.troco)) : 'Recebido fecha com o total';
+        cor = '#1e7e34';
+    }
+    if (box) {
+        box.innerHTML = 'Total da venda: <strong>' + window._fmtMoedaPagamento(calc.total) + '</strong><br>' +
+            'Soma recebida líquida: <strong>' + window._fmtMoedaPagamento(calc.somaLiquida) + '</strong><br>' +
+            '<span style="color:' + cor + ';">' + situacao + '</span>';
+    }
+    if (trocoEl) trocoEl.innerText = 'Troco: ' + window._fmtMoedaPagamento(calc.bloqueio ? 0 : calc.troco);
+    if (window.atualizarResumoStatusVenda) window.atualizarResumoStatusVenda();
+    return calc;
+};
+
+window._rotuloOndePagamentoDoc = function (doc) {
+    if (!doc) return 'Balcão';
+    const gav = window._docTemRecebimentoGaveta(doc);
+    const dig = window._docTemRecebimentoDigital(doc);
+    if (gav && dig) return 'Balcão + Banco';
+    if (dig) return 'Banco';
+    return 'Balcão';
 };
 
 // Data para caixa / resumo do dia: se foi recebido depois (conta pendente), usa a data do recebimento, não a da venda.
@@ -903,7 +1123,23 @@ window._htmlPagamentoNotaDoc = function (doc) {
     let html = '<div style="margin-top:12px;padding:10px;border:1px solid #dee2e6;border-radius:6px;background:#f8f9fa;">';
     html += '<div style="font-weight:800;margin-bottom:6px;text-transform:uppercase;font-size:10px;color:#34495e;">Situação do pagamento</div>';
     html += `<div style="margin-bottom:4px;">Valor total da nota: <strong>R$ ${total.toFixed(2)}</strong></div>`;
-    if (parciais.length) {
+    if (parciais.length && window._docTemCamposPagamentoDividido(doc)) {
+        parciais.forEach(function (p) {
+            const v = parseFloat(p.valor) || 0;
+            const fp = (p.formaPagamento || '-').replace('Cartão de ', '');
+            html += `<div style="margin-top:4px;">${fp}: <strong>R$ ${v.toFixed(2)}</strong></div>`;
+        });
+        const brutoDin = parseFloat(doc.pagamentoDinheiroRecebido != null ? doc.pagamentoDinheiroRecebido : doc.valorRecebido) || 0;
+        const trocoDoc = parseFloat(doc.troco) || 0;
+        if (brutoDin > 0.009 && trocoDoc > 0.009) {
+            html += `<div style="margin-top:6px;">Valor recebido em dinheiro: <strong>R$ ${brutoDin.toFixed(2)}</strong></div>`;
+            html += `<div>Troco: <strong>R$ ${trocoDoc.toFixed(2)}</strong></div>`;
+        }
+        html += `<div style="margin-top:8px;font-size:11px;">Total recebido: <strong style="color:#27ae60;">R$ ${recebido.toFixed(2)}</strong></div>`;
+        if (saldo > 0.009) {
+            html += `<div style="margin-top:6px;font-size:15px;font-weight:900;color:#e74c3c;">SALDO DEVEDOR: R$ ${saldo.toFixed(2)}</div>`;
+        }
+    } else if (parciais.length) {
         html += '<table style="width:100%;margin-top:8px;font-size:10px;border-collapse:collapse;">';
         html += '<thead><tr style="background:#e9ecef;"><th style="text-align:left;padding:4px;">Data recebimento</th><th style="padding:4px;">Forma</th><th style="text-align:right;padding:4px;">Baixa</th></tr></thead><tbody>';
         parciais.forEach(function (p) {

@@ -338,7 +338,10 @@ window.renderizarTabelaCaixa = function() {
         } else if (v.tipo === 'ORCAMENTO' || v.tipo === 'DESPESA' || v.tipo === 'FECHAMENTO') {
             txtBadge = '-';
         } else if (infoParc.temParcial && infoParc.quitado) {
-            txtBadge = `<span class="badge-pago" style="background-color: #27ae60; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold;">✅ RECEBIDA EM PARTES</span>`;
+            const rotuloQuitado = (window._docTemCamposPagamentoDividido && window._docTemCamposPagamentoDividido(v))
+                ? window.rotuloStatusVenda(v).texto
+                : 'RECEBIDA EM PARTES';
+            txtBadge = `<span class="badge-pago" style="background-color: #27ae60; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold;">✅ ${rotuloQuitado}</span>`;
             colValorCaixa = `<div style="color:#2ecc71;font-weight:bold;">Dinheiro: R$ ${infoParc.dinheiro.toFixed(2)}</div><div style="font-size:10px;color:#95a5a6;font-weight:normal;">Total nota: R$ ${infoParc.total.toFixed(2)}${infoParc.digital > 0 ? ' · PIX/Cartão: R$ ' + infoParc.digital.toFixed(2) : ''}</div>`;
         } else if (temParcialGaveta) {
             txtBadge = `<span class="badge-pendente" style="background-color: #f39c12; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold;">💵 RECEBIDO PARCIAL — Saldo R$ ${saldoParc.toFixed(2)}</span>`;
@@ -434,7 +437,9 @@ window.renderizarTabelaBanco = function() {
             const sigla = doc.tipo === 'VENDA' ? 'VENDA' : 'ORDEM.SERV.';
             const quitadoLinha = window._docQuitado(doc);
             const infoParc = window._infoRecebimentoBalcao(doc);
-            const lblReceb = infoParc.temParcial && quitadoLinha ? '✅ RECEBIDA EM PARTES' : '💰 RECEBIDO PARCIAL';
+            const lblReceb = (infoParc.temParcial && quitadoLinha && window._docTemCamposPagamentoDividido && window._docTemCamposPagamentoDividido(doc))
+                ? ('✅ ' + window.rotuloStatusVenda(doc).texto)
+                : (infoParc.temParcial && quitadoLinha ? '✅ RECEBIDA EM PARTES' : '💰 RECEBIDO PARCIAL');
             const txtBadge = `<span class="badge-pago" style="background-color: #27ae60; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold;">${lblReceb} — ${formaPgto.toUpperCase()}</span>`;
             const detalheValores = infoParc.temParcial
                 ? `<div style="font-size:10px;color:#95a5a6;font-weight:normal;margin-top:2px;">Digital acumulado: R$ ${infoParc.digital.toFixed(2)}${infoParc.dinheiro > 0 ? ' · Dinheiro: R$ ' + infoParc.dinheiro.toFixed(2) : ''}<br>Total nota: R$ ${infoParc.total.toFixed(2)}</div>`
@@ -561,22 +566,37 @@ window.termoBuscaUltimasVendas = '';
 
 window.rotuloStatusVenda = function(doc) {
     var status = (doc && doc.statusPagamento) || 'PAGO';
-    var forma = String((doc && doc.formaPagamento) || 'Dinheiro').replace('Cartão de ', '');
-    if (status === 'PAGO') return { pago: true, texto: 'PAGO - ' + forma.toUpperCase() };
-    return { pago: false, texto: 'NÃO PAGO' };
+    if (status !== 'PAGO') return { pago: false, texto: 'NÃO PAGO' };
+    var formas = [];
+    var parciais = window._listaRecebimentosParciais ? window._listaRecebimentosParciais(doc) : [];
+    if (parciais.length) {
+        parciais.forEach(function(p) {
+            var f = String(p.formaPagamento || '').replace('Cartão de ', '');
+            if (f && formas.indexOf(f) < 0) formas.push(f);
+        });
+    }
+    var forma = formas.length
+        ? formas.join(' + ')
+        : String((doc && doc.formaPagamento) || 'Dinheiro').replace('Cartão de ', '');
+    if (!forma) forma = 'Dinheiro';
+    return { pago: true, texto: 'PAGO - ' + forma.toUpperCase() };
 };
 
 window.atualizarResumoStatusVenda = function() {
     var st = document.getElementById('vendaStatusPag');
-    var fp = document.getElementById('vendaPagamento');
     var box = document.getElementById('vendaStatusResumo');
     if (!st || !box) return;
-    var rotulo = window.rotuloStatusVenda({
-        statusPagamento: st.value,
-        formaPagamento: fp ? fp.value : 'Dinheiro'
-    });
-    box.textContent = rotulo.texto;
-    box.style.backgroundColor = rotulo.pago ? '#27ae60' : '#e67e22';
+    if (st.value !== 'PAGO') {
+        box.textContent = 'NÃO PAGO';
+        box.style.backgroundColor = '#e67e22';
+        return;
+    }
+    var formas = window._formasPagamentoDigitadasVenda ? window._formasPagamentoDigitadasVenda() : [];
+    var texto = formas.length
+        ? ('PAGO - ' + formas.join(' + ').replace(/Cartão de /g, '').toUpperCase())
+        : 'PAGO';
+    box.textContent = texto;
+    box.style.backgroundColor = '#27ae60';
 };
 
 window.filtrarUltimasVendas = function() {

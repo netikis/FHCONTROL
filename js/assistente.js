@@ -293,7 +293,7 @@
         const saldo = (window._saldoDevedorDoc ? window._saldoDevedorDoc(doc) : 0);
         const onde = (doc.statusPagamento || '') === 'PENDENTE'
             ? 'Pendentes'
-            : (window.formaPagamentoEhDigital && window.formaPagamentoEhDigital(doc.formaPagamento) ? 'Banco' : 'Balcão');
+            : (window._rotuloOndePagamentoDoc ? window._rotuloOndePagamentoDoc(doc) : (window.formaPagamentoEhDigital && window.formaPagamentoEhDigital(doc.formaPagamento) ? 'Banco' : 'Balcão'));
 
         let html = `<p style="margin:0 0 6px 0;"><strong>Nota ${os}</strong> — ${cliente}</p>`;
         html += `<div style="font-size:12px;color:#bdc3c7;">Tipo: <strong>${tipo}</strong> · Status: <strong>${st}${forma ? ' (' + forma + ')' : ''}</strong> · Data: <strong>${dt}</strong> · Onde: <strong>${onde}</strong></div>`;
