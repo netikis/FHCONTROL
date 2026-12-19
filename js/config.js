@@ -149,7 +149,7 @@ window.salvarDadosEmpresa = function() {
         endereco: document.getElementById('empEndereco').value,
         logo: (emp.logo && !(window.logoEhMarcaAntiga && window.logoEhMarcaAntiga(emp.logo))) ? emp.logo : ''
     };
-    window.meuSet(window.meuRef(window.meuBanco, 'empresa'), d)
+    window.meuUpdate(window.meuRef(window.meuBanco, 'empresa'), d)
         .then(function() { alert('Dados da Empresa salvos com sucesso!'); })
         .catch(function(e) { alert("Erro: " + e); });
 };

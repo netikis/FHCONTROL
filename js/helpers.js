@@ -570,23 +570,30 @@ window.reservarNumeroDocTransacao = async function(opts) {
     let escolhido = null;
     let avisou = false;
     let conflitoTipo = 'documento';
+    let motivoAviso = '';
     const tx = await mod.runTransaction(mod.ref(dbBanco, 'empresa/contadores/' + serie), function(atual) {
         const contador = Number(atual) || 0;
         const usado = (digitado > 0) ? window.numeroDocJaUsado(digitado, tipoDoc, null) : true;
         if (digitado > 0 && digitado > contador && !usado) {
             escolhido = digitado;
             avisou = false;
+            motivoAviso = '';
             return digitado;
         }
         const proximo = Math.max(contador, maiorCarregado) + 1;
         escolhido = proximo;
         avisou = true;
         conflitoTipo = (usado && usado.tipo) ? usado.tipo : 'documento';
+        motivoAviso = usado ? 'usado' : 'abaixo';
         return proximo;
     });
     if (!tx || tx.committed === false) throw new Error('A reserva do número não foi confirmada.');
     if (avisou) {
-        alert('Nº já usado (' + digitado + ' em ' + conflitoTipo + ').\nO sistema vai gerar outro número.');
+        if (motivoAviso === 'abaixo') {
+            alert('Nº ' + digitado + ' está abaixo do último já reservado.\nO sistema vai gerar o próximo número.');
+        } else {
+            alert('Nº já usado (' + digitado + ' em ' + conflitoTipo + ').\nO sistema vai gerar outro número.');
+        }
         if (opts.inputId && typeof document !== 'undefined') {
             const campo = document.getElementById(opts.inputId);
             if (campo) campo.value = escolhido;
