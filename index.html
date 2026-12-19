@@ -1382,7 +1382,7 @@
 
 <script type="module">
    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-app.js";
-   import { getDatabase, ref, push, set, update, remove, onValue, get } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-database.js";
+   import { getDatabase, ref, push, set, update, remove, onValue, get, runTransaction } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-database.js";
 
    // --- CONFIGURAÇÃO FIREBASE (vem de firebase-config.js) ---
    const firebaseConfig = window.FH_FIREBASE_CONFIG;
@@ -2302,7 +2302,6 @@ window.finalizarVenda = async function(event) {
         return alert('Modo edição ativo, mas o ID da nota não foi encontrado.\n\nFeche esta tela, abra de novo pelo Registro (✏️ Ed) e salve — assim a alteração fica na mesma nota.');
     }
     if (window.confirmarItensAbaixoDoCusto && !window.confirmarItensAbaixoDoCusto(carrinhoVenda)) return;
-    if (window.garantirNumeroDocLivre) os = window.garantirNumeroDocLivre('vendaOS', 1000, tipoDocSelecionado, idNotaEditada);
 
     window.isSalvandoVenda = true; 
 
@@ -2314,6 +2313,10 @@ window.finalizarVenda = async function(event) {
         if (idNotaEditada) {
             const snapAntigo = await get(ref(dbBanco, 'caixa/' + idNotaEditada));
             originalDoc = snapAntigo.val() || {};
+        }
+
+        if (idNotaEditada) {
+            os = Number(originalDoc.os) || os;
         }
 
         const itensCongelados = JSON.parse(JSON.stringify(carrinhoVenda));
@@ -2329,13 +2332,26 @@ window.finalizarVenda = async function(event) {
             }
         }
 
+        if (!idNotaEditada) {
+            try {
+                const reservaVenda = await window.reservarNumeroDocTransacao({
+                    tipoDoc: tipoDocSelecionado,
+                    numeroDigitado: os,
+                    valorInicial: 1000,
+                    inputId: 'vendaOS'
+                });
+                os = reservaVenda.numero;
+            } catch (eReservaVenda) {
+                alert('Não foi possível reservar o número do documento. Nada foi salvo.\n\n' + (eReservaVenda && eReservaVenda.message ? eReservaVenda.message : eReservaVenda));
+                return;
+            }
+        }
+
         if (idNotaEditada && (originalDoc.tipo === 'VENDA') && originalDoc.itens) {
             let antigosItens = Array.isArray(originalDoc.itens) ? originalDoc.itens : Object.values(originalDoc.itens);
             for (let oldItem of antigosItens) {
                 if (oldItem.ehEstoque && oldItem.idProd) {
-                    const snapP = await get(ref(dbBanco, 'produtos/' + oldItem.idProd)); 
-                    let pDb = snapP.val();
-                    if (pDb) await update(ref(dbBanco, 'produtos/' + oldItem.idProd), { quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, oldItem.qtdBaixa, pDb.nome || oldItem.nome) }); 
+                    await window.ajustarEstoqueTransacao(oldItem.idProd, oldItem.qtdBaixa, oldItem.nome);
                 }
             }
         }
@@ -2392,17 +2408,15 @@ window.finalizarVenda = async function(event) {
 
         if (tipoDocSelecionado === 'VENDA') {
             if (decisaoReceb && decisaoReceb.reverterGaveta) {
-                window._reverterRecebimentosGavetaDoc(originalDoc);
+                await window._reverterRecebimentosGavetaDoc(originalDoc);
             }
             if (decisaoReceb && decisaoReceb.lancarGaveta > 0.009) {
-                window.registrarMovimentoCaixa('entrada', decisaoReceb.lancarGaveta);
+                await window.registrarMovimentoCaixa('entrada', decisaoReceb.lancarGaveta);
             }
 
             for (let item of itensCongelados) {
                 if (item.ehEstoque && item.idProd) {
-                    const snap = await get(ref(dbBanco, 'produtos/' + item.idProd)); 
-                    const pDb = snap.val();
-                    if (pDb) await update(ref(dbBanco, 'produtos/' + item.idProd), { quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, -item.qtdBaixa, pDb.nome || item.nome) }); 
+                    await window.ajustarEstoqueTransacao(item.idProd, -item.qtdBaixa, item.nome);
                 }
             }
 
@@ -2823,7 +2837,6 @@ window.salvarOrdemDeServico = async function(event) {
         return alert('Modo edição de OS ativo, mas o ID não foi encontrado.\n\nAbra novamente pelo Registro (✏️ Ed) e salve.');
     }
     if (window.confirmarItensAbaixoDoCusto && !window.confirmarItensAbaixoDoCusto(carrinhoOS)) return;
-    if (window.garantirNumeroDocLivre) numOS = window.garantirNumeroDocLivre('osNumero', 10000, 'ORDEM DE SERVIÇO', idNotaEditada);
 
     window.isSalvandoOS = true; 
 
@@ -2837,6 +2850,10 @@ window.salvarOrdemDeServico = async function(event) {
             originalDoc = snapAntigo.val() || {};
         }
 
+        if (idNotaEditada) {
+            numOS = Number(originalDoc.os) || numOS;
+        }
+
         const itensOSCongelados = JSON.parse(JSON.stringify(carrinhoOS));
 
         const estoqueOkOS = await window.simularEstoqueAposTroca(dbBanco, itensOSCongelados, idNotaEditada, originalDoc, 'OS');
@@ -2845,12 +2862,26 @@ window.salvarOrdemDeServico = async function(event) {
             return;
         }
 
+        if (!idNotaEditada) {
+            try {
+                const reservaOS = await window.reservarNumeroDocTransacao({
+                    tipoDoc: 'ORDEM DE SERVIÇO',
+                    numeroDigitado: numOS,
+                    valorInicial: 10000,
+                    inputId: 'osNumero'
+                });
+                numOS = reservaOS.numero;
+            } catch (eReservaOS) {
+                alert('Não foi possível reservar o número do documento. Nada foi salvo.\n\n' + (eReservaOS && eReservaOS.message ? eReservaOS.message : eReservaOS));
+                return;
+            }
+        }
+
         if (idNotaEditada && originalDoc.tipo === 'ORDEM DE SERVIÇO' && originalDoc.itens) {
             let antigosItens = Array.isArray(originalDoc.itens) ? originalDoc.itens : Object.values(originalDoc.itens);
             for (let oldItem of antigosItens) {
                 if (oldItem.ehEstoque && oldItem.idProd) {
-                    const snapP = await get(ref(dbBanco, 'produtos/' + oldItem.idProd)); let pDb = snapP.val();
-                    if (pDb) await update(ref(dbBanco, 'produtos/' + oldItem.idProd), { quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, oldItem.qtdBaixa, pDb.nome || oldItem.nome) }); 
+                    await window.ajustarEstoqueTransacao(oldItem.idProd, oldItem.qtdBaixa, oldItem.nome);
                 }
             }
         }
@@ -2902,17 +2933,16 @@ window.salvarOrdemDeServico = async function(event) {
             const statusAntigo = originalDoc.statusPagamento || 'PAGO';
             const valorAntigo = parseFloat(originalDoc.total) || 0;
             if (statusAntigo === 'PAGO' && !isDigOldOS) {
-                window.registrarMovimentoCaixa('entrada', -valorAntigo);
+                await window.registrarMovimentoCaixa('entrada', -valorAntigo);
             }
         }
         if (statusPag === 'PAGO' && !isDigNewOS) {
-            window.registrarMovimentoCaixa('entrada', totalGeral);
+            await window.registrarMovimentoCaixa('entrada', totalGeral);
         }
         
         for (let item of itensOSCongelados) {
             if (item.ehEstoque && item.idProd) {
-                const snap = await get(ref(dbBanco, 'produtos/' + item.idProd)); const pDb = snap.val();
-                if (pDb) { await update(ref(dbBanco, 'produtos/' + item.idProd), { quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, -item.qtdBaixa, pDb.nome || item.nome) }); }
+                await window.ajustarEstoqueTransacao(item.idProd, -item.qtdBaixa, item.nome);
             }
         }
 
@@ -3265,11 +3295,7 @@ window.editarDocumentoCaixa = function(id) {
                        let itensGarantidos = Array.isArray(vCanc.itens) ? vCanc.itens : Object.values(vCanc.itens);
                        for (let item of itensGarantidos) {
                            if (item.ehEstoque && item.idProd && (vCanc.tipo === 'VENDA' || vCanc.tipo === 'ORDEM DE SERVIÇO')) {
-                               const snapP = await get(ref(dbBanco, 'produtos/' + item.idProd)); 
-                               let pDb = snapP.val();
-                               if (pDb) { 
-                                   await update(ref(dbBanco, 'produtos/' + item.idProd), { quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, item.qtdBaixa, pDb.nome || item.nome) }); 
-                               }
+                               await window.ajustarEstoqueTransacao(item.idProd, item.qtdBaixa, item.nome);
                            }
                        }
                    }
@@ -3331,10 +3357,24 @@ window.editarDocumentoCaixa = function(id) {
         };
 
         window.registrarMovimentoCaixa = function(tipo, valor) {
-            let updates = {};
-            if(tipo === 'entrada') updates['entradas'] = (window.caixaFinanceiro.entradas || 0) + valor;
-            if(tipo === 'saida') updates['saidas'] = (window.caixaFinanceiro.saidas || 0) + valor;
-            update(ref(db, 'caixaStatus'), updates);
+            const v = Number(valor) || 0;
+            return runTransaction(ref(db, 'caixaStatus'), function(atual) {
+                return window.aplicarMovimentoCaixaStatus(atual, tipo, v);
+            }).then(function(res) {
+                if (res && res.snapshot && window.caixaFinanceiro) {
+                    const val = res.snapshot.val();
+                    if (val) {
+                        if (val.entradas != null) window.caixaFinanceiro.entradas = val.entradas;
+                        if (val.saidas != null) window.caixaFinanceiro.saidas = val.saidas;
+                        if (val.caixaInicial != null) window.caixaFinanceiro.caixaInicial = val.caixaInicial;
+                    }
+                }
+                return res;
+            }).catch(function(err) {
+                console.error('Falha ao confirmar o lançamento da gaveta:', err);
+                alert('Não foi possível confirmar o lançamento na gaveta. O documento já salvo foi mantido. Confira o caixa.');
+                return null;
+            });
         };
 
         window.salvarDespesa = function() {

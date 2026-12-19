@@ -362,13 +362,7 @@ window.excluirNotaPendente = async function (id, opcoes) {
             const itensGarantidos = Array.isArray(vCanc.itens) ? vCanc.itens : Object.values(vCanc.itens);
             for (const item of itensGarantidos) {
                 if (item.ehEstoque && item.idProd) {
-                    const snapP = await get(ref(dbBanco, 'produtos/' + item.idProd));
-                    const pDb = snapP.val();
-                    if (pDb) {
-                        await update(ref(dbBanco, 'produtos/' + item.idProd), {
-                            quantidade: window.aplicarDeltaQtdDb(pDb.quantidade, item.qtdBaixa, pDb.nome || item.nome)
-                        });
-                    }
+                    await window.ajustarEstoqueTransacao(item.idProd, item.qtdBaixa, item.nome);
                 }
             }
         }

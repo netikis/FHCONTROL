@@ -421,6 +421,32 @@ window.aplicarDeltaQtdDb = function(qAtual, delta, nomeProd) {
     return resultado;
 };
 
+// Soma o lançamento sobre o caixaStatus atual, preservando caixaInicial e os demais campos.
+window.aplicarMovimentoCaixaStatus = function(atual, tipo, valor) {
+    const no = (atual && typeof atual === 'object') ? Object.assign({}, atual) : {};
+    const v = Number(valor) || 0;
+    if (tipo === 'entrada') no.entradas = (Number(no.entradas) || 0) + v;
+    else if (tipo === 'saida') no.saidas = (Number(no.saidas) || 0) + v;
+    return no;
+};
+
+window._importarDatabaseFirebase = async function() {
+    if (window.__importFirebaseDatabase) return window.__importFirebaseDatabase();
+    return import("https://www.gstatic.com/firebasejs/10.11.0/firebase-database.js");
+};
+
+// Baixa ou devolve estoque somando o delta sobre a quantidade atual do banco.
+window.ajustarEstoqueTransacao = async function(idProd, delta, nomeProd) {
+    if (!idProd) return null;
+    const mod = await window._importarDatabaseFirebase();
+    const dbBanco = window.meuBanco;
+    if (!dbBanco) throw new Error('Banco indisponível para ajustar o estoque.');
+    return mod.runTransaction(mod.ref(dbBanco, 'produtos/' + idProd + '/quantidade'), function(atual) {
+        if (atual === null || atual === undefined) return;
+        return window.aplicarDeltaQtdDb(atual, delta, nomeProd);
+    });
+};
+
 window.validarPrecoVenda = function(custo, venda) {
     const c = Number(custo);
     const v = Number(venda);
@@ -507,6 +533,66 @@ window.garantirNumeroDocLivre = function(inputId, valorInicial, tipoDoc, idExcet
     const tipoBase = (serie === 'VENDA' || serie === 'ORCAMENTO') ? 'VENDA' : tipoDoc;
     window.gerarProximoNumeroDoc(inputId, valorInicial, tipoBase, { semDatas: true });
     return parseInt(campo.value, 10);
+};
+
+window._serieContadorDoc = function(tipoDoc) {
+    const t = window._tipoDocNorm(tipoDoc);
+    if (t === 'VENDA' || t === 'ORCAMENTO') return 'venda';
+    return 'os';
+};
+
+window._maiorNumeroSerieCarregado = function(tipoDoc, valorInicial) {
+    let maxNum = Number(valorInicial) || 0;
+    const serie = window._tiposDaSerieDoc(tipoDoc);
+    (window.caixaGlobal || []).forEach(function(v) {
+        const tipo = window._tipoDocNorm(v && v.tipo);
+        const os = Number(v && v.os);
+        if (serie.indexOf(tipo) !== -1 && os > maxNum) maxNum = os;
+    });
+    return maxNum;
+};
+
+// Reserva o número no contador da série antes de gravar documento novo.
+// Edição não chama esta função: mantém o número original e não mexe no contador.
+window.reservarNumeroDocTransacao = async function(opts) {
+    opts = opts || {};
+    if (opts.idEdicao) {
+        return { ok: true, numero: Number(opts.numeroOriginal), editando: true, contadorAlterado: false, avisou: false };
+    }
+    const tipoDoc = opts.tipoDoc;
+    const digitado = parseInt(opts.numeroDigitado, 10);
+    const valorInicial = Number(opts.valorInicial) || 0;
+    const maiorCarregado = window._maiorNumeroSerieCarregado(tipoDoc, valorInicial);
+    const serie = window._serieContadorDoc(tipoDoc);
+    const mod = await window._importarDatabaseFirebase();
+    const dbBanco = window.meuBanco;
+    if (!dbBanco) throw new Error('Banco indisponível para reservar o número.');
+    let escolhido = null;
+    let avisou = false;
+    let conflitoTipo = 'documento';
+    const tx = await mod.runTransaction(mod.ref(dbBanco, 'empresa/contadores/' + serie), function(atual) {
+        const contador = Number(atual) || 0;
+        const usado = (digitado > 0) ? window.numeroDocJaUsado(digitado, tipoDoc, null) : true;
+        if (digitado > 0 && digitado > contador && !usado) {
+            escolhido = digitado;
+            avisou = false;
+            return digitado;
+        }
+        const proximo = Math.max(contador, maiorCarregado) + 1;
+        escolhido = proximo;
+        avisou = true;
+        conflitoTipo = (usado && usado.tipo) ? usado.tipo : 'documento';
+        return proximo;
+    });
+    if (!tx || tx.committed === false) throw new Error('A reserva do número não foi confirmada.');
+    if (avisou) {
+        alert('Nº já usado (' + digitado + ' em ' + conflitoTipo + ').\nO sistema vai gerar outro número.');
+        if (opts.inputId && typeof document !== 'undefined') {
+            const campo = document.getElementById(opts.inputId);
+            if (campo) campo.value = escolhido;
+        }
+    }
+    return { ok: true, numero: escolhido, editando: false, contadorAlterado: true, avisou: avisou };
 };
 
 // Soma qtdBaixa já “reservada” no carrinho para o mesmo produto (evita 2× ADD com o mesmo item)
@@ -1054,19 +1140,21 @@ window._recebimentoParcialIncluiDia = function (rec, needle) {
     return dia === alvo;
 };
 window._reverterRecebimentosGavetaDoc = function (doc) {
-    if (!doc) return;
+    if (!doc) return Promise.resolve();
+    const tarefas = [];
     const parciais = window._listaRecebimentosParciais(doc);
     if (parciais.length) {
         parciais.forEach(function (p) {
             if (window._recebimentoContaGaveta(p.formaPagamento)) {
-                window.registrarMovimentoCaixa('entrada', -((parseFloat(p.valor) || 0)));
+                tarefas.push(window.registrarMovimentoCaixa('entrada', -((parseFloat(p.valor) || 0))));
             }
         });
-        return;
+        return Promise.all(tarefas);
     }
     if ((doc.statusPagamento || 'PAGO') === 'PAGO' && window._recebimentoContaGaveta(doc.formaPagamento)) {
-        window.registrarMovimentoCaixa('entrada', -((parseFloat(doc.total) || 0)));
+        tarefas.push(window.registrarMovimentoCaixa('entrada', -((parseFloat(doc.total) || 0))));
     }
+    return Promise.all(tarefas);
 };
 // Recalcula entradas/saídas da gaveta física a partir dos documentos de HOJE (PIX/cartão não entram)
 window._calcularTotaisGavetaHoje = function (baseDados, hoje) {
